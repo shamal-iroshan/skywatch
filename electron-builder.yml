@@ -105,8 +105,10 @@ linux:
       arch: [x64, arm64]
     - target: deb
       arch: [x64, arm64]
-  # electron-builder derives the Linux icon set from the PNG itself.
-  icon: build/icon.png
+  # A sized set (16–512 px) rather than one 1024 px PNG: desktops look the icon
+  # up in the hicolor theme, which has no 1024 size, so a lone large PNG leaves
+  # the start menu showing a generic icon. Rendered by scripts/make-icon.mjs.
+  icon: build/icons
   category: Network
   synopsis: Starlink dashboard and history recorder
   maintainer: Skywatch

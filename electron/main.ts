@@ -238,6 +238,9 @@ function createWindow(): void {
     minHeight: 700,
     title: t("desktop.windowTitle"),
     titleBarStyle: "hiddenInset",
+    // Linux takes the taskbar icon from the window when no desktop entry claims
+    // it (an AppImage run straight from a folder); macOS and Windows use the bundle.
+    ...(process.platform === "linux" ? { icon: iconPath } : {}),
     // The lights sit inside the sidebar's reserved top band (index.css).
     trafficLightPosition: { x: 10, y: 16 },
     show: false,

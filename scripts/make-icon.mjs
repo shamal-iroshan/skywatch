@@ -17,6 +17,10 @@
 // sips rasterizes the SVG once per target size rather than downsampling a single
 // large raster, which keeps the 16 and 32 px slices legible. iconutil then packs
 // them, and it writes the legacy types correctly.
+// It also writes build/icons/<N>x<N>.png, the Linux icon set. Linux desktops
+// look an app icon up by size in the hicolor theme, which stops at 512 px, so a
+// lone 1024 px PNG is never found and the menu shows a generic icon instead.
+// These are committed: the Linux CI build can't run sips.
 import { execFileSync } from "node:child_process";
 import { mkdtempSync, rmSync, mkdirSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -28,6 +32,8 @@ const source = join(root, "build", "icon.svg");
 const output = join(root, "build", "icon.icns");
 const runtimePng = join(root, "build", "icon.png");
 const trayTemplates = ["trayTemplate", "trayTemplateOutline"];
+const linuxIconDir = join(root, "build", "icons");
+const linuxIconSizes = [16, 24, 32, 48, 64, 128, 256, 512];
 
 // The ten representations iconutil accepts. Anything outside this set makes it
 // reject the whole iconset rather than skip the odd entry.
@@ -61,12 +67,18 @@ try {
   }
   execFileSync("iconutil", ["-c", "icns", iconset, "-o", output], { stdio: "inherit" });
   rasterize(1024, runtimePng);
+  mkdirSync(linuxIconDir, { recursive: true });
+  for (const size of linuxIconSizes) {
+    rasterize(size, join(linuxIconDir, `${size}x${size}.png`));
+  }
   for (const name of trayTemplates) {
     const svg = join(root, "build", `${name}.svg`);
     rasterize(16, join(root, "build", `${name}.png`), svg);
     rasterize(32, join(root, "build", `${name}@2x.png`), svg);
   }
-  console.log(`icon: ${output}\nicon: ${runtimePng}\nicon: ${trayTemplates.join(", ")}`);
+  console.log(
+    `icon: ${output}\nicon: ${runtimePng}\nicon: ${trayTemplates.join(", ")}\nicon: ${linuxIconDir}`,
+  );
 } finally {
   rmSync(work, { recursive: true, force: true });
 }

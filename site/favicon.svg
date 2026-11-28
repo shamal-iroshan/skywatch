@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 144 144" fill="none">
+  <!-- The AppLogo mark (src/assets/icons/AppLogo.tsx) on a flat dark plate. In-app
+       the mark runs plateless and takes its colour from the theme; a tab strip
+       gives it neither, so the icon form states its own colours. -->
+  <rect width="144" height="144" rx="36" fill="#111111"/>
+  <path d="M 75.66 30.16 A 42 42 0 1 0 113.84 68.34" stroke="#ffffff" stroke-width="12" stroke-linecap="round"/>
+  <circle cx="101.7" cy="42.3" r="10" fill="#ffffff"/>
+</svg>

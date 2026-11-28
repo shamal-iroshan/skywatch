@@ -1,0 +1,268 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Skywatch</title>
+    <meta
+      name="description"
+      content="A free desktop app that monitors your Starlink dish and router and keeps its history on your own computer."
+    />
+    <meta property="og:title" content="Skywatch" />
+    <meta
+      property="og:description"
+      content="Monitor your Starlink dish and router. History stays on your computer."
+    />
+    <meta property="og:image" content="screenshot.jpg" />
+    <meta name="theme-color" content="#0b0e13" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="nav">
+      <div class="wrap nav-inner">
+        <a class="brand" href="#top" aria-label="Skywatch home">
+          <svg class="mark" viewBox="0 0 144 144" fill="none" aria-hidden="true">
+            <path
+              d="M 75.66 30.16 A 42 42 0 1 0 113.84 68.34"
+              stroke="currentColor"
+              stroke-width="12"
+              stroke-linecap="round"
+            />
+            <circle cx="101.7" cy="42.3" r="10" fill="currentColor" />
+          </svg>
+          Skywatch
+        </a>
+        <nav class="nav-links" aria-label="Sections">
+          <a href="#features">Features</a>
+          <a href="#download">Download</a>
+          <a href="#support">Support</a>
+          <a class="nav-gh" href="https://github.com/shamal-iroshan/Skywatch">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero wrap">
+        <p class="eyebrow">Free and open source · macOS · Windows · Linux</p>
+        <h1>Your Starlink, at a glance.</h1>
+        <p class="lede">
+          Skywatch is a desktop app that monitors your Starlink dish and router and records their
+          history on your own computer. No account, no cloud, nothing leaves your machine.
+        </p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" id="primary-download" href="#download">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 4v11m0 0-4.5-4.5M12 15l4.5-4.5M5 19h14" />
+            </svg>
+            <span id="primary-label">Download</span>
+          </a>
+          <a class="btn btn-ghost" href="https://github.com/shamal-iroshan/Skywatch">
+            View source on GitHub
+          </a>
+        </div>
+        <p class="hero-meta" id="primary-meta">See all platforms below</p>
+      </section>
+
+      <section class="shot wrap" aria-label="App screenshot">
+        <figure>
+          <img
+            src="screenshot.jpg"
+            width="1400"
+            height="1088"
+            alt="The Skywatch dashboard: live download and upload, throughput, latency and power charts, the obstruction map and an events log."
+          />
+        </figure>
+      </section>
+
+      <section class="features wrap" id="features">
+        <h2>Everything your dish knows, in one place</h2>
+        <div class="grid">
+          <article>
+            <h3>Live dashboard</h3>
+            <p>Download, upload, latency, power draw and ping success, updated every second.</p>
+          </article>
+          <article>
+            <h3>History that stays local</h3>
+            <p>
+              Keeps recording from the menu bar or tray with the window closed. Every reading is
+              stored on your computer.
+            </p>
+          </article>
+          <article>
+            <h3>Outage alerts</h3>
+            <p>
+              Desktop notifications when the dish drops, overheats or gets obstructed, with a full
+              event log.
+            </p>
+          </article>
+          <article>
+            <h3>Sky and satellites</h3>
+            <p>
+              A 3D obstruction map of what your dish can see, with live satellite passes overhead.
+            </p>
+          </article>
+          <article>
+            <h3>Network and devices</h3>
+            <p>
+              Every connected device, its data use, and rules that pause devices on a schedule or
+              data limit.
+            </p>
+          </article>
+          <article>
+            <h3>Speed test and alignment</h3>
+            <p>Measure your link, and check the dish's tilt and heading against its target.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="download wrap" id="download">
+        <div class="section-head">
+          <h2>Download</h2>
+          <p class="release-line" id="release-line">
+            Latest release on
+            <a href="https://github.com/shamal-iroshan/Skywatch/releases/latest">GitHub</a>
+          </p>
+        </div>
+
+        <div class="platforms">
+          <article class="platform" data-platform="mac">
+            <h3>macOS</h3>
+            <p class="req">macOS 12 or later</p>
+            <a
+              class="btn btn-block"
+              data-asset="mac-arm64"
+              href="https://github.com/shamal-iroshan/Skywatch/releases/latest"
+            >
+              Apple Silicon <span class="ext">.dmg</span>
+            </a>
+            <a
+              class="btn btn-block btn-ghost"
+              data-asset="mac-x64"
+              href="https://github.com/shamal-iroshan/Skywatch/releases/latest"
+            >
+              Intel <span class="ext">.dmg</span>
+            </a>
+          </article>
+          <article class="platform" data-platform="windows">
+            <h3>Windows</h3>
+            <p class="req">Windows 10 or 11</p>
+            <a
+              class="btn btn-block"
+              data-asset="win-x64"
+              href="https://github.com/shamal-iroshan/Skywatch/releases/latest"
+            >
+              64-bit (x64) <span class="ext">.exe</span>
+            </a>
+            <a
+              class="btn btn-block btn-ghost"
+              data-asset="win-arm64"
+              href="https://github.com/shamal-iroshan/Skywatch/releases/latest"
+            >
+              ARM64 <span class="ext">.exe</span>
+            </a>
+          </article>
+          <article class="platform" data-platform="linux">
+            <h3>Linux</h3>
+            <p class="req">AppImage or Debian / Ubuntu</p>
+            <a
+              class="btn btn-block"
+              data-asset="linux-appimage-x64"
+              href="https://github.com/shamal-iroshan/Skywatch/releases/latest"
+            >
+              x64 <span class="ext">.AppImage</span>
+            </a>
+            <a
+              class="btn btn-block btn-ghost"
+              data-asset="linux-deb-x64"
+              href="https://github.com/shamal-iroshan/Skywatch/releases/latest"
+            >
+              x64 <span class="ext">.deb</span>
+            </a>
+            <p class="more">
+              ARM64:
+              <a
+                data-asset="linux-appimage-arm64"
+                href="https://github.com/shamal-iroshan/Skywatch/releases/latest"
+                >AppImage</a
+              >
+              ·
+              <a
+                data-asset="linux-deb-arm64"
+                href="https://github.com/shamal-iroshan/Skywatch/releases/latest"
+                >.deb</a
+              >
+            </p>
+          </article>
+        </div>
+
+        <div class="notes">
+          <h3>Before you start</h3>
+          <ul>
+            <li>
+              <strong>Be on your Starlink network.</strong> Skywatch talks to the dish and router
+              directly over your local network, through Wi-Fi or Ethernet behind the Starlink
+              router.
+            </li>
+            <li>
+              <strong>macOS:</strong> the app isn't signed with a paid Apple certificate. On first
+              launch, open System Settings › Privacy &amp; Security and choose <em>Open Anyway</em>.
+            </li>
+            <li>
+              <strong>Windows:</strong> if SmartScreen warns about an unknown publisher, choose
+              <em>More info</em> then <em>Run anyway</em>.
+            </li>
+            <li>
+              <strong>Linux:</strong> make the AppImage executable with
+              <code>chmod +x Skywatch-*.AppImage</code>, or install the package with
+              <code>sudo apt install ./Skywatch-*.deb</code>.
+            </li>
+          </ul>
+        </div>
+      </section>
+
+      <section class="support wrap" id="support">
+        <h2>Support Skywatch</h2>
+        <p>
+          Skywatch is free and built in my spare time. If it helps you, a star or a coffee keeps it
+          going.
+        </p>
+        <div class="support-actions">
+          <a class="btn btn-ghost" href="https://github.com/shamal-iroshan/Skywatch">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"
+              />
+            </svg>
+            Star on GitHub
+          </a>
+          <a class="btn btn-primary" href="https://ko-fi.com/shamaliroshan">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path
+                d="M5 8h11v6a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5zm11 1h1.5a2.5 2.5 0 0 1 0 5H16M8 3v2m3-2v2m3-2v2"
+              />
+            </svg>
+            Buy me a coffee
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap footer-inner">
+        <p>
+          <a href="https://github.com/shamal-iroshan/Skywatch/blob/main/PRIVACY.md">Privacy</a>
+          ·
+          <a href="https://github.com/shamal-iroshan/Skywatch/blob/main/DISCLAIMER.md"
+            >Disclaimer</a
+          >
+          ·
+          <a href="https://github.com/shamal-iroshan/Skywatch/blob/main/LICENSE">MIT License</a>
+        </p>
+        <p class="muted">Not affiliated with SpaceX or Starlink.</p>
+      </div>
+    </footer>
+
+    <script src="app.js" defer></script>
+  </body>
+</html>

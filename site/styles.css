@@ -1,0 +1,466 @@
+/* Skywatch site: the app's own palette — cool slate surfaces and a teal accent —
+   with a light variant that follows the visitor's system setting. */
+
+:root {
+  --page: #0b0e13;
+  --surface: #11161d;
+  --raised: #181e27;
+  --ink: #e8edf3;
+  --ink-2: #9aa5b4;
+  --ink-3: #66717f;
+  --line: #1f2731;
+  --line-2: #2d3744;
+  --accent: #2dd4bf;
+  --accent-ink: #04201c;
+  --radius: 12px;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --page: #f3f5f8;
+    --surface: #ffffff;
+    --raised: #ffffff;
+    --ink: #0f172a;
+    --ink-2: #475569;
+    --ink-3: #7c8899;
+    --line: #e2e8f0;
+    --line-2: #cbd5e1;
+    --accent: #0d9488;
+    --accent-ink: #ffffff;
+    color-scheme: light;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: 16px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+}
+
+a {
+  color: inherit;
+}
+
+code {
+  font-family: var(--mono);
+  font-size: 0.86em;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.wrap {
+  width: min(1120px, 100%);
+  margin: 0 auto;
+  padding-inline: 24px;
+}
+
+.muted {
+  color: var(--ink-3);
+}
+
+/* ---------- nav ---------- */
+
+.nav {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  background: color-mix(in srgb, var(--page) 88%, transparent);
+  border-bottom: 1px solid var(--line);
+  backdrop-filter: saturate(140%) blur(10px);
+}
+
+.nav-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 60px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 600;
+  font-size: 16px;
+  text-decoration: none;
+}
+
+.mark {
+  width: 22px;
+  height: 22px;
+  color: var(--accent);
+}
+
+.nav-links {
+  display: flex;
+  gap: 24px;
+  font-size: 14px;
+}
+
+.nav-links a {
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.nav-links a:hover {
+  color: var(--ink);
+}
+
+/* ---------- buttons ---------- */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 44px;
+  padding: 0 18px;
+  border: 1px solid var(--line-2);
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--ink);
+  font-size: 15px;
+  font-weight: 500;
+  text-decoration: none;
+  transition:
+    border-color 120ms ease,
+    background 120ms ease,
+    opacity 120ms ease;
+}
+
+.btn:hover {
+  border-color: var(--ink-3);
+}
+
+.btn svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.btn-primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+}
+
+.btn-primary:hover {
+  border-color: var(--accent);
+  opacity: 0.9;
+}
+
+.btn-ghost {
+  background: transparent;
+}
+
+.btn-block {
+  display: flex;
+  width: 100%;
+}
+
+.ext {
+  color: var(--ink-3);
+  font-family: var(--mono);
+  font-size: 13px;
+}
+
+.btn-primary .ext {
+  color: inherit;
+  opacity: 0.7;
+}
+
+/* ---------- hero ---------- */
+
+.hero {
+  padding-top: 88px;
+  padding-bottom: 48px;
+  text-align: center;
+}
+
+.eyebrow {
+  margin: 0 0 18px;
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 500;
+}
+
+h1 {
+  margin: 0 auto;
+  max-width: 14ch;
+  font-size: clamp(38px, 6vw, 60px);
+  line-height: 1.05;
+  letter-spacing: -0.025em;
+  font-weight: 650;
+}
+
+.lede {
+  margin: 20px auto 0;
+  max-width: 58ch;
+  color: var(--ink-2);
+  font-size: 18px;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 32px;
+}
+
+.hero-meta {
+  margin: 14px 0 0;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+/* ---------- screenshot ---------- */
+
+.shot figure {
+  margin: 0;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  background: var(--surface);
+}
+
+.shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 10px;
+}
+
+/* ---------- sections ---------- */
+
+section h2 {
+  margin: 0;
+  font-size: clamp(26px, 3.4vw, 34px);
+  letter-spacing: -0.02em;
+  font-weight: 650;
+}
+
+.features,
+.download,
+.support {
+  padding-top: 96px;
+}
+
+.features h2 {
+  max-width: 22ch;
+}
+
+.grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 32px;
+}
+
+.grid article,
+.platform,
+.notes {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.grid article {
+  padding: 20px;
+}
+
+.grid h3,
+.platform h3,
+.notes h3 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.grid p {
+  margin: 6px 0 0;
+  color: var(--ink-2);
+  font-size: 14.5px;
+}
+
+/* ---------- download ---------- */
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px 24px;
+}
+
+.release-line {
+  margin: 0;
+  color: var(--ink-3);
+  font-size: 14px;
+}
+
+.release-line a {
+  color: var(--ink-2);
+}
+
+.platforms {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+  margin-top: 28px;
+}
+
+.platform {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+}
+
+.platform.is-current {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+
+.req {
+  margin: -6px 0 6px;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.more {
+  margin: 2px 0 0;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.more a {
+  color: var(--ink-2);
+}
+
+.notes {
+  margin-top: 16px;
+  padding: 20px 24px;
+}
+
+.notes ul {
+  margin: 10px 0 0;
+  padding-left: 18px;
+  color: var(--ink-2);
+  font-size: 14.5px;
+}
+
+.notes li + li {
+  margin-top: 6px;
+}
+
+.notes strong {
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* ---------- support ---------- */
+
+.support {
+  text-align: center;
+  padding-bottom: 96px;
+}
+
+.support p {
+  margin: 12px auto 0;
+  max-width: 50ch;
+  color: var(--ink-2);
+}
+
+.support-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+/* ---------- footer ---------- */
+
+.footer {
+  border-top: 1px solid var(--line);
+  font-size: 13.5px;
+}
+
+.footer-inner {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 24px;
+  padding-top: 24px;
+  padding-bottom: 32px;
+}
+
+.footer p {
+  margin: 0;
+  color: var(--ink-2);
+}
+
+.footer a {
+  color: var(--ink-2);
+  text-decoration: none;
+}
+
+.footer a:hover {
+  color: var(--ink);
+}
+
+/* ---------- small screens ---------- */
+
+@media (max-width: 860px) {
+  .grid,
+  .platforms {
+    grid-template-columns: 1fr;
+  }
+
+  .nav-links a:not(.nav-gh) {
+    display: none;
+  }
+
+  .hero {
+    padding-top: 56px;
+  }
+
+  .features,
+  .download,
+  .support {
+    padding-top: 72px;
+  }
+}
+
+@media (max-width: 520px) {
+  .wrap {
+    padding-inline: 16px;
+  }
+
+  .hero-actions .btn {
+    width: 100%;
+  }
+}

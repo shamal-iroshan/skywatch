@@ -4,6 +4,8 @@ A desktop app for macOS, Windows and Linux that monitors a Starlink kit and
 records its history on the machine it runs on. No server, no account, nothing
 leaves the computer.
 
+Download it from **https://shamal-iroshan.github.io/Skywatch/**.
+
 - `src/` — the React dashboard.
 - `core/` — host-agnostic logic: gRPC-web transport, dish/router client, router
   address discovery, telemetry decoding, alert engine, data-meter rules.
@@ -84,6 +86,13 @@ load. Never call or poll its `get_ping` (field 1009); router ping success
 comes from `get_status`'s `popPingDropRate5m`. Do not add a new poll against
 the router: reuse the 5s status feed in the browser and the recorder's polls.
 Measured API behaviour is in `LOCAL-API.md`.
+
+## Website
+
+The download page lives in `site/` as plain HTML, CSS and JavaScript. Any change
+to it is published to GitHub Pages by `.github/workflows/pages.yml`. It reads the
+latest release from the GitHub API in the browser, so a new app release shows up
+there without redeploying.
 
 ## Support
 

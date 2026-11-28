@@ -6,7 +6,7 @@
   "type": "module",
   "main": "dist-electron/main.js",
   "license": "MIT",
-  "homepage": "https://github.com/shamal-iroshan/Skywatch",
+  "homepage": "https://shamal-iroshan.github.io/Skywatch/",
   "repository": {
     "type": "git",
     "url": "https://github.com/shamal-iroshan/Skywatch.git"

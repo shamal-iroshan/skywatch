@@ -1,0 +1,357 @@
+/* Skywatch design language: theme tokens, the base reset, and the handful of
+   rules that have no Tailwind utility (keyframes, scrollbar pseudo-elements,
+   positional selectors). Everything else is utilities in the components. */
+
+/* Preflight is the base reset. It lands in @layer base, so it beats unstyled
+   browser defaults but yields to both the unlayered CSS below and to utilities
+   — the hand-written rules keep winning for as long as they last. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/preflight.css" layer(base);
+@import "tailwindcss/utilities.css" layer(utilities);
+@import "tw-animate-css";
+
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+@theme inline {
+  --color-background: var(--page);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--surface-raised);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--ink);
+  --color-primary-foreground: var(--page);
+  --color-fill-raised: color-mix(in srgb, var(--ink) 8%, var(--surface));
+  --color-fill-hover: color-mix(in srgb, var(--ink) 4%, transparent);
+  --color-fill-subtle: var(--fill-subtle);
+  --color-accent-ink: var(--accent);
+  --color-secondary: var(--color-fill-raised);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--fill-subtle);
+  --color-muted-foreground: var(--ink-muted);
+  --color-accent: var(--fill-subtle);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: var(--status-critical);
+  --color-destructive-foreground: #ffffff;
+  --color-border: var(--hairline);
+  --color-input: var(--baseline);
+  --color-ring: var(--ink-muted);
+  --color-page: var(--page);
+  --color-surface-raised: var(--surface-raised);
+  --color-ink: var(--ink);
+  --color-ink-secondary: var(--ink-secondary);
+  --color-ink-muted: var(--ink-muted);
+  --color-hairline: var(--hairline);
+  --color-chart-ink: var(--chart-ink);
+  --color-chart-warm: var(--chart-warm);
+  --color-series-down: var(--series-down);
+  --color-series-up: var(--series-up);
+  --color-status-good: var(--status-good);
+  --color-status-critical: var(--status-critical);
+  --font-sans: var(--font-ui);
+  --font-mono: var(--font-mono);
+  --radius-lg: 12px;
+  --radius-md: 10px;
+  --radius-sm: 8px;
+  --radius-xl: 16px;
+}
+
+/* Dark on :root so a surface that paints before any script runs comes up dark.
+   [data-theme="dark"] shares the block so an inner wrapper can pin dark inside a
+   light page. */
+:root,
+[data-theme="dark"] {
+  /* Cool slate surfaces, a teal accent, sky-blue down / orange up series. */
+  --page: #0b0e13;
+  --surface: #11161d;
+  --surface-raised: #181e27;
+  --ink: #e8edf3;
+  --ink-secondary: #9aa5b4;
+  --ink-muted: #66717f;
+  --hairline: #1f2731;
+  --baseline: #2d3744;
+  --fill-subtle: #161c25;
+
+  --chart-ink: #2dd4bf;
+  --chart-warm: #f472b6;
+
+  --series-down: #38bdf8;
+  --series-up: #fb923c;
+
+  --satellite: #2dd4bf;
+  --accent: #2dd4bf;
+
+  /* white light against the black sky */
+  --beam: #ffffff;
+
+  /* The physical dish is white/silver hardware — never a black silhouette, so
+     the body stays light in both themes and only its edge changes. */
+  --dish-body: #fff;
+  --dish-edge: rgba(255, 255, 255, 0.559);
+
+  --status-good: #34d399;
+  --status-critical: #fb7185;
+
+  /* Obstruction colours */
+  --sky-clear: #ffffff;
+  --sky-partial: #6e0f0f;
+  --sky-obstructed: #f51e1e;
+  --sky-unmapped: #7c7c7c;
+
+  --shadow-pop: 0 4px 16px rgba(0, 0, 0, 0.5), 0 0 0 1px var(--hairline);
+  --shadow-modal: 0 8px 32px rgba(0, 0, 0, 0.5);
+
+  --font-ui: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, Consolas, "Cascadia Mono", monospace;
+
+  color-scheme: dark;
+}
+
+/* Equal specificity to :root, so it wins on source order — it must stay below. */
+[data-theme="light"] {
+  --page: #f3f5f8;
+  --surface: #ffffff;
+  --surface-raised: #ffffff;
+  --ink: #0f172a;
+  --ink-secondary: #475569;
+  --ink-muted: #7c8899;
+  --hairline: #e2e8f0;
+  --baseline: #cbd5e1;
+  --fill-subtle: #eef2f6;
+
+  --chart-ink: #0f766e;
+  --chart-warm: #db2777;
+  --series-down: #0284c7;
+  --series-up: #ea580c;
+  --satellite: #0d9488;
+  --accent: #0d9488;
+  --beam: var(--color-zinc-300);
+
+  --dish-body: #fff;
+  --dish-edge: #aba9a9;
+
+  --status-good: #059669;
+  --status-critical: #e11d48;
+
+  --sky-clear: #161616;
+  --sky-partial: #efa09b;
+  --sky-obstructed: #d81b1b;
+  --sky-unmapped: #8a8880;
+
+  --shadow-pop: 0 4px 16px rgba(0, 0, 0, 0.1), 0 0 0 1px var(--hairline);
+  --shadow-modal: 0 8px 32px rgba(0, 0, 0, 0.14);
+
+  color-scheme: light;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+}
+
+#root {
+  height: 100%;
+  overflow-y: auto;
+  /* Held permanently so the page doesn't shift when content grows past one
+     screen — the same reason it used to sit on <html>. */
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--baseline) transparent;
+}
+
+#root::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+#root::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+#root::-webkit-scrollbar-thumb {
+  background: var(--baseline);
+  border-radius: 999px;
+}
+
+body {
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.45;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ---------- shared primitives ----------
+   The status dot itself is utilities in TopBar/AlignmentInstruments; only its
+   halo keyframe lives here. Named status-pulse, not pulse: Tailwind's theme
+   ships its own @keyframes pulse, and this one only outranked it by being
+   unlayered. */
+
+@keyframes status-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--status-good) 45%, transparent);
+  }
+  55% {
+    box-shadow: 0 0 0 5px transparent;
+  }
+}
+
+/* The PAUSED glyph + wifi mark breathing on the meter ring: a soft dim and back,
+   not Tailwind's animate-pulse fade-to-half — a device that is paused, not
+   loading. */
+@keyframes paused-pulse {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* ---------- layout ----------
+   The dashboard shell and its grids are Tailwind utilities in the components;
+   only the entrance keyframe they reference lives here. */
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* The travel dots on a slide-to-confirm track: a drag is the only affordance
+   that control has, so something has to say it is draggable before it is
+   touched. Staggered per dot, and reversed when the track runs leftward. */
+
+@keyframes slide-hint {
+  0%,
+  100% {
+    opacity: 0.2;
+  }
+  50% {
+    opacity: 0.85;
+  }
+}
+
+/* ---------- thin scrollbar (scrollbar pseudo-elements aren't Tailwind utilities) ---------- */
+
+/* Firefox only: Chromium 121+ ignores every ::-webkit-scrollbar rule below once
+   scrollbar-width is set, and its own "thin" is far wider than 4px. */
+@supports not selector(::-webkit-scrollbar) {
+  .thin-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--hairline) transparent;
+  }
+}
+/* macOS keeps its overlay scrollbar width unless appearance is reset first. */
+.thin-scroll::-webkit-scrollbar {
+  -webkit-appearance: none;
+  width: 4px;
+}
+.thin-scroll::-webkit-scrollbar-thumb {
+  background: var(--hairline);
+  border-radius: 999px;
+}
+.thin-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+/* ---------- detail panels ---------- */
+
+/* Settings rows are hairline-divided, but not at the top of a group: the first
+   row and the row right after a section label drop the border. Positional
+   selectors like these can't be expressed as inline utilities. */
+[data-settings-row] {
+  border-top: 1px solid var(--hairline);
+}
+
+[data-settings-row]:first-of-type,
+[data-section-label] + [data-settings-row] {
+  border-top: none;
+}
+
+/* The energy/data-usage bar chart (RangeBarChart) and the energy-history panel
+   are Tailwind utilities in their components now. */
+
+/* ---------- speed test ----------
+   The gauge and beam shapes carry their stroke/fill as SVG presentation
+   attributes and their text as utilities; only the keyframe is left. */
+
+/* Spin keyframe for the run button's loader (applied via an animate-[…] utility
+   in SpeedTestCard; keyframes can't be expressed as a utility). */
+@keyframes speedtest-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- loaders ----------
+   SpinLoader's keyframes: plain CSS, not motion/react — see SpinLoader.tsx. */
+@keyframes spin-loader {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes spin-loader-fade {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0.15;
+  }
+}
+
+/* ---------- unreachable hero ---------- */
+
+@keyframes search-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--ink-muted) 45%, transparent);
+  }
+  55% {
+    box-shadow: 0 0 0 6px transparent;
+  }
+}
+
+/* ---------- pop panel ----------
+   The treatment every floating surface shares — select dropdowns, popovers and
+   confirms: an opaque raised surface, a hairline border and a short shadow. */
+
+.pop-panel {
+  background: var(--surface-raised);
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-pop);
+}
+
+/* ---------- desktop (Electron) title bar ---------- */
+
+/* The desktop window hides the macOS title-bar band (titleBarStyle hiddenInset).
+   The sidebar's top reserves room for the traffic lights and, with the header,
+   is the drag handle; every control inside opts out. */
+:root[data-host="electron"] [data-slot="sidebar"] {
+  padding-top: 52px;
+  -webkit-app-region: drag;
+}
+:root[data-host="electron"] [data-slot="sidebar"] button {
+  -webkit-app-region: no-drag;
+}
+:root[data-host="electron"] header {
+  -webkit-app-region: drag;
+}
+:root[data-host="electron"] header button,
+:root[data-host="electron"] header a,
+:root[data-host="electron"] header input,
+:root[data-host="electron"] header [role="button"] {
+  -webkit-app-region: no-drag;
+}

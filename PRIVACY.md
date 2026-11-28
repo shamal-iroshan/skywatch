@@ -1,0 +1,43 @@
+# Privacy Policy
+
+Skywatch is a desktop app that monitors the performance and health of your
+Starlink. This page describes what the app does with your data.
+
+## What stays on your machine
+
+Skywatch talks directly to your dish and router over your own LAN, including
+while its window is closed. Everything it measures — throughput, latency,
+power draw, obstruction, outages, thermal events, radio temps, device lists —
+is written to local storage on your machine and is never transmitted
+anywhere. There is no backend, no analytics, and no telemetry collection.
+
+## The optional "connect account" feature
+
+If you choose to sign in with your own Starlink account (the "Cloud account"
+tab), the app opens a Starlink login window and keeps the resulting session
+on your device only:
+
+- The session is stored in the app's local data directory, encrypted with
+  your OS's keychain where available.
+- The session is used solely to read your own plan, billing, and usage data
+  directly from `starlink.com` on your behalf, and to pause and resume
+  devices on your own network when a network rule you set up calls for it.
+- It is never sent to any third party — there is no server that could
+  receive it. Disconnecting the account clears the stored session.
+
+This feature is entirely opt-in. If you never sign in, no Starlink account
+session is created or stored.
+
+## Third parties
+
+The one exception to "never leaves your machine": the in-app speed test
+measures your connection against Cloudflare's public speed-test
+infrastructure, the same way any browser-based speed test does. That request
+carries no personal data beyond what any internet connection to Cloudflare
+already involves.
+
+## Changes
+
+If a future feature changes what leaves your machine, this document will be
+updated before that feature ships, and any such feature will require its own
+explicit opt-in.

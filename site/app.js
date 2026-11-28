@@ -3,7 +3,7 @@
 // can't be reached (offline, rate limited, no release yet) the buttons keep their
 // fallback link to the Releases page.
 
-const REPO = "shamal-iroshan/Skywatch";
+const REPO = "shamal-iroshan/skywatch";
 const RELEASES_URL = `https://github.com/${REPO}/releases/latest`;
 
 // Asset key → file-name pattern, matching electron-builder's artifact names.

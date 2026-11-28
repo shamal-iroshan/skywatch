@@ -6,10 +6,10 @@
   "type": "module",
   "main": "dist-electron/main.js",
   "license": "MIT",
-  "homepage": "https://shamal-iroshan.github.io/Skywatch/",
+  "homepage": "https://shamal-iroshan.github.io/skywatch/",
   "repository": {
     "type": "git",
-    "url": "https://github.com/shamal-iroshan/Skywatch.git"
+    "url": "https://github.com/shamal-iroshan/skywatch.git"
   },
   "funding": "https://ko-fi.com/shamaliroshan",
   "description": "Desktop app for macOS, Windows and Linux that monitors a Starlink kit and records its history locally.",

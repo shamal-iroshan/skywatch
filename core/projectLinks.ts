@@ -3,7 +3,7 @@
 // else with the OS's privileges.
 
 export const PROJECT_LINKS = {
-  repo: "https://github.com/shamal-iroshan/Skywatch",
+  repo: "https://github.com/shamal-iroshan/skywatch",
   donate: "https://ko-fi.com/shamaliroshan",
 } as const;
 

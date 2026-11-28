@@ -4,7 +4,7 @@ A desktop app for macOS, Windows and Linux that monitors a Starlink kit and
 records its history on the machine it runs on. No server, no account, nothing
 leaves the computer.
 
-Download it from **https://shamal-iroshan.github.io/Skywatch/**.
+Download it from **https://shamal-iroshan.github.io/skywatch/**.
 
 - `src/` — the React dashboard.
 - `core/` — host-agnostic logic: gRPC-web transport, dish/router client, router
@@ -96,7 +96,7 @@ there without redeploying.
 
 ## Support
 
-If Skywatch is useful to you, [star it on GitHub](https://github.com/shamal-iroshan/Skywatch)
+If Skywatch is useful to you, [star it on GitHub](https://github.com/shamal-iroshan/skywatch)
 or [buy me a coffee on Ko-fi](https://ko-fi.com/shamaliroshan).
 
 ## Licence

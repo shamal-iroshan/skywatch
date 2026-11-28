@@ -1,0 +1,26 @@
+node_modules
+dist
+dist-electron
+release
+.DS_Store
+
+collector/data
+
+**/__screenshots__/
+.vitest-attachments/
+
+# Local Starlink account session for the dev cloud proxy (never commit).
+.starlink-cookie
+.router-address
+
+# Machine-specific agent state.
+.claude/
+CLAUDE.local.md
+
+# Working notes and throwaway probe scripts.
+HANDOFF.md
+*.tmp.mts
+*.local.md
+
+# Rasterized from build/icon.svg by scripts/make-icon.mjs on every Mac build.
+build/icon.icns

@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Skywatch</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <!-- App sets data-theme in an effect, which lands after the first paint — on a
+         dark-by-default dashboard that showed as a white flash on every load. Same
+         key, same default and same resolution of "system" as src/lib/theme.ts. -->
+    <script>
+      (function () {
+        var stored = localStorage.getItem("skywatch-theme") || "dark";
+        document.documentElement.dataset.theme =
+          stored === "system"
+            ? window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light"
+            : stored;
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -35,6 +35,17 @@ the app once under System Settings › Privacy & Security, Windows shows a
 one-off "unknown publisher" prompt. The Mac build is ad-hoc signed so it can
 post notifications.
 
+### Publish a release
+
+Pushing a version tag builds all three platforms on GitHub Actions and attaches
+the installers to a new GitHub release:
+
+```
+npm version 1.1.0 --no-git-tag-version   # bump package.json, then commit it
+git tag v1.1.0
+git push origin main v1.1.0
+```
+
 On first run the app sets itself to start at login and keeps recording with the
 window closed. Quit it from the tray or menu bar icon.
 

@@ -1,0 +1,68 @@
+# Builds the installers on each platform and publishes them as a GitHub release
+# whenever a version tag (v1.0.0, v1.1.0, …) is pushed. Builds are unsigned, as
+# described in README.md.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: macos-latest
+            script: pack:mac
+          - os: windows-latest
+            script: pack:win
+          - os: ubuntu-latest
+            script: pack:linux
+    runs-on: ${{ matrix.os }}
+    env:
+      # No signing certificate: stop electron-builder hunting for one.
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm run ${{ matrix.script }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: installers-${{ matrix.os }}
+          path: |
+            release/*.dmg
+            release/*.exe
+            release/*.AppImage
+            release/*.deb
+          if-no-files-found: error
+
+  release:
+    name: Publish release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: installers
+          merge-multiple: true
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: Skywatch ${{ github.ref_name }}
+          generate_release_notes: true
+          files: installers/*

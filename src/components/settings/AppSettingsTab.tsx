@@ -21,6 +21,7 @@ import { SettingRow, selectContentClass, selectItemClass, triggerClass } from ".
 import { CoffeeIcon, StarIcon } from "lucide-react";
 import { actionButton } from "../ui/action-button";
 import { openProjectLink } from "../../lib/projectLinks";
+import { useUpdateState } from "../../hooks/useUpdateState";
 import { selfDeviceHost } from "../../lib/selfDeviceHost";
 import {
   readTimeFormat,
@@ -350,15 +351,30 @@ function BadgeModeRow() {
   );
 }
 
+/** The switch for the GitHub release check. Desktop only. */
+function UpdateChecksRow() {
+  const { t } = useTranslation();
+  const updates = useUpdateState();
+  if (!updates) return null;
+  return (
+    <SettingRow title={t("settings.checkForUpdates")} caption={t("settings.checkForUpdatesDesc")}>
+      <Switch checked={updates.state?.enabled ?? true} onCheckedChange={updates.setEnabled} />
+    </SettingRow>
+  );
+}
+
 /** Version, plus the repo star and Ko-fi links, at the foot of the App tab. */
 function AboutRow() {
   const { t } = useTranslation();
+  const update = useUpdateState()?.state;
+  const version = `v${__APP_VERSION__}`;
+  const caption =
+    update?.available && update.latest
+      ? t("settings.aboutUpdate", { version, latest: `v${update.latest}` })
+      : t("settings.aboutDesc", { version });
   const linkButton = `${actionButton("subtle")} inline-flex items-center gap-1.5 px-2.5 py-1 text-[12px]`;
   return (
-    <SettingRow
-      title={t("settings.about")}
-      caption={t("settings.aboutDesc", { version: `v${__APP_VERSION__}` })}
-    >
+    <SettingRow title={t("settings.about")} caption={caption}>
       <button type='button' className={linkButton} onClick={() => openProjectLink("repo")}>
         <StarIcon className='size-3.5' strokeWidth={1.75} />
         GitHub
@@ -443,6 +459,7 @@ export function AppSettingsTab({ clients }: { clients: WifiClientJson[] }) {
         </SettingRow>
       )}
 
+      <UpdateChecksRow />
       <AboutRow />
     </>
   );

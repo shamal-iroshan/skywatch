@@ -21,6 +21,8 @@ export const HIDE_TRAY_ICON_CHANNEL = "hide-tray-icon";
 
 /** Carries the tray-icon-style preference whenever it changes. macOS only. */
 export const TRAY_ICON_STYLE_CHANNEL = "tray-icon-style";
+// The update check's state (core/updateCheck.ts UpdateState), pushed on change.
+export const UPDATE_STATE_CHANNEL = "update-state";
 // Windows: whether the floating throughput widget is shown, pushed on change.
 export const THROUGHPUT_WIDGET_CHANNEL = "throughput-widget";
 

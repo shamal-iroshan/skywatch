@@ -49,6 +49,7 @@ import {
   HIDE_TRAY_ICON_CHANNEL,
   TRAY_ICON_STYLE_CHANNEL,
   THROUGHPUT_WIDGET_CHANNEL,
+  UPDATE_STATE_CHANNEL,
 } from "./ipc";
 import { formatMenuBarRate, formatSpacedRate } from "./menuBarThroughput";
 import { loginItemEnabled, openedAtLogin, setLoginItem } from "./loginItem";
@@ -58,6 +59,8 @@ import {
   hideThroughputWidget,
 } from "./throughputWidget";
 import { compactMbps, renderReadout } from "./trayReadout";
+import { setUpdateChecks, skipUpdate, startUpdateChecks, updateState } from "./updateCheck";
+import type { UpdateState } from "../core/updateCheck";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const rendererRoot = join(here, "../dist");
@@ -166,6 +169,8 @@ let widgetItem: MenuItem | null = null;
 // What the Windows/Linux tray icon currently shows: the rates it was drawn for,
 // or null for the app icon. Repainted only when the drawn figures change.
 let trayReadoutKey: string | null = null;
+// Rebuilt when the update state changes, so the update item can come and go.
+let trayMenu: Menu | null = null;
 
 // The live throughput readout, on every platform: the macOS menu-bar title, or on
 // Windows and Linux the rates drawn into the tray icon itself (trayReadout.ts).
@@ -364,16 +369,42 @@ function throughputReadoutWanted(): boolean {
 function createTray(): void {
   tray = new Tray(process.platform === "darwin" ? macTrayImage() : appTrayImage());
   tray.setToolTip("Skywatch");
-  const menu = buildTrayMenu();
+  trayMenu = buildTrayMenu();
   // Left click opens the app; right click shows the menu (setContextMenu would make a
   // left click open the menu too on macOS).
   tray.on("click", showWindow);
-  tray.on("right-click", () => tray?.popUpContextMenu(menu));
+  tray.on("right-click", () => {
+    if (trayMenu !== null) tray?.popUpContextMenu(trayMenu);
+  });
+}
+
+/** Tell the window, refresh the tray's update item, and post the one-off
+ *  notification for a release not announced before. */
+function handleUpdateState(state: UpdateState): void {
+  mainWindow?.webContents.send(UPDATE_STATE_CHANNEL, state);
+  if (tray !== null) trayMenu = buildTrayMenu();
+  if (!state.available || state.skipped || state.latest === null) return;
+  if (preferences().notifiedUpdateVersion === state.latest) return;
+  if (!notificationsRequested(notificationState())) return;
+  setPreference("notifiedUpdateVersion", state.latest);
+  void postNotification(
+    t("desktop.updateNotificationTitle", { version: state.latest }),
+    t("desktop.updateNotificationBody"),
+  ).catch(() => {});
 }
 
 function buildTrayMenu(): Menu {
   const menu = Menu.buildFromTemplate([
     { label: t("desktop.openApp"), click: showWindow },
+    // Only while a release newer than this one exists and hasn't been skipped.
+    ...(updateState().available && !updateState().skipped
+      ? [
+          {
+            label: t("desktop.updateAvailable", { version: updateState().latest }),
+            click: () => void shell.openExternal(PROJECT_LINKS.download),
+          },
+        ]
+      : []),
     { type: "separator" },
     {
       // Alerting runs when no window is open, so it must be switchable from the tray.
@@ -704,10 +735,20 @@ function registerHostHandlers(): void {
     if (typeof clientId === "number") rememberSelfDevice(clientId);
   });
   ipcMain.handle("get-recorder-in-process", () => !devServerUrl);
-  // Opens the repo or donation page. Takes a key, never a URL, so the renderer
-  // can only ever reach the two fixed links in core/projectLinks.ts.
+  // Opens the repo, donation or download page. Takes a key, never a URL, so the
+  // renderer can only ever reach the fixed links in core/projectLinks.ts.
   ipcMain.on("open-project-link", (_event, key: unknown) => {
     if (isProjectLinkKey(key)) void shell.openExternal(PROJECT_LINKS[key]);
+  });
+  // The update check: its state, the Settings switch, and "Skip this version".
+  ipcMain.handle("get-update-state", () => updateState());
+  ipcMain.handle("set-update-checks", (_event, on: unknown) => {
+    setUpdateChecks(on === true);
+    return updateState();
+  });
+  ipcMain.handle("skip-update", (_event, version: unknown) => {
+    if (typeof version === "string") skipUpdate(version);
+    return updateState();
   });
   ipcMain.handle("get-router-address", () => routerAddress());
   // An address that does not parse is rejected here rather than stored and
@@ -827,6 +868,8 @@ void app.whenReady().then(async () => {
   registerMenuBarThroughputHandler();
   registerHostHandlers();
   createTray();
+  // Runs in dev too, so a lowered package.json version shows the popup.
+  startUpdateChecks(handleUpdateState);
   // A login-triggered launch stays in the tray (no window), so booting doesn't pop one.
   if (!openedAtLogin()) createWindow();
 });

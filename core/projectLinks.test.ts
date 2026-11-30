@@ -5,6 +5,7 @@ describe("project links", () => {
   test("accepts only the known keys", () => {
     expect(isProjectLinkKey("repo")).toBe(true);
     expect(isProjectLinkKey("donate")).toBe(true);
+    expect(isProjectLinkKey("download")).toBe(true);
     expect(isProjectLinkKey("toString")).toBe(false);
     expect(isProjectLinkKey("https://example.com")).toBe(false);
     expect(isProjectLinkKey(undefined)).toBe(false);

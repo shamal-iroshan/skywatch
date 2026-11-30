@@ -38,6 +38,8 @@ import { formatThroughput } from "./lib/format";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { useTheme } from "./hooks/useTheme";
 import { dishModelFor } from "./lib/dishMesh";
+import { useUpdateState } from "./hooks/useUpdateState";
+import { UpdateDialog } from "./components/shared/UpdateNotice";
 
 export default function App() {
   const { t } = useTranslation();
@@ -94,6 +96,17 @@ export default function App() {
 
   useEffect(() => armAlertSoundOnFirstGesture(), []);
 
+  // A newer release pops up once per run on its own; "Later" closes it until the
+  // header button is used, and "Skip this version" silences that release.
+  const updates = useUpdateState();
+  const update = updates?.state ?? null;
+  const [updateDismissed, setUpdateDismissed] = useState<string | null>(null);
+  const [updateForced, setUpdateForced] = useState(false);
+  const updateOpen =
+    update !== null &&
+    update.available &&
+    (updateForced || (!update.skipped && updateDismissed !== update.latest));
+
   const { status, samples } = telemetry;
 
   useEffect(() => {
@@ -144,6 +157,8 @@ export default function App() {
                 notificationsOn={notificationsOn}
                 notificationsBlockedReason={notificationsBlockedReason}
                 onToggleNotifications={() => void toggleNotifications()}
+                update={update}
+                onOpenUpdate={() => setUpdateForced(true)}
               />
 
               <DashboardView
@@ -253,6 +268,17 @@ export default function App() {
           routerViaAccount={routerNetwork.wifiConfigViaAccount}
           routerUnreachable={routerUnreachable}
           onRouterConfigChanged={routerNetwork.refreshConfig}
+        />
+      )}
+      {update && updates && (
+        <UpdateDialog
+          state={update}
+          open={updateOpen}
+          onClose={() => {
+            setUpdateForced(false);
+            setUpdateDismissed(update.latest);
+          }}
+          onSkip={updates.skip}
         />
       )}
       {/* Sky view (full-viewport) */}

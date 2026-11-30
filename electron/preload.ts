@@ -9,12 +9,14 @@ import type { NotificationState } from "../core/alertNotification";
 import type { HostNetworkIdentity } from "../core/hostNetworkIdentity";
 import type { RouterAddress } from "../core/ipAddress";
 import type { ProjectLinkKey } from "../core/projectLinks";
+import type { UpdateState } from "../core/updateCheck";
 import {
   NOTIFICATION_STATE_CHANNEL,
   MENUBAR_THROUGHPUT_CHANNEL,
   HIDE_TRAY_ICON_CHANNEL,
   TRAY_ICON_STYLE_CHANNEL,
   THROUGHPUT_WIDGET_CHANNEL,
+  UPDATE_STATE_CHANNEL,
 } from "./ipc";
 
 contextBridge.exposeInMainWorld("skywatch", {
@@ -28,6 +30,18 @@ contextBridge.exposeInMainWorld("skywatch", {
   // The renderer has no shell; main opens the repo or donation page by key.
   openProjectLink: (key: ProjectLinkKey): void => {
     ipcRenderer.send("open-project-link", key);
+  },
+  // Whether a newer release exists (main asks GitHub). Detection only.
+  updateState: (): Promise<UpdateState> => ipcRenderer.invoke("get-update-state"),
+  setUpdateChecks: (on: boolean): Promise<UpdateState> =>
+    ipcRenderer.invoke("set-update-checks", on),
+  skipUpdate: (version: string): Promise<UpdateState> => ipcRenderer.invoke("skip-update", version),
+  onUpdateState: (listener: (state: UpdateState) => void): (() => void) => {
+    const handler = (_event: unknown, state: UpdateState): void => listener(state);
+    ipcRenderer.on(UPDATE_STATE_CHANNEL, handler);
+    return () => {
+      ipcRenderer.off(UPDATE_STATE_CHANNEL, handler);
+    };
   },
   selfIdentity: (): Promise<HostNetworkIdentity> => ipcRenderer.invoke("get-self-identity"),
   // The roster entry this machine matched over the LAN, kept by main so the

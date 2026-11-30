@@ -877,7 +877,10 @@
     "aboutDesc": "Skywatch {{version}}",
     "systemTray": "system tray",
     "floatingWidget": "Floating speed widget",
-    "floatingWidgetDesc": "A small ↓/↑ pill you can drag anywhere on screen"
+    "floatingWidgetDesc": "A small ↓/↑ pill you can drag anywhere on screen",
+    "checkForUpdates": "Check for updates",
+    "checkForUpdatesDesc": "Ask GitHub for new releases now and then. Nothing about you or your Starlink is sent.",
+    "aboutUpdate": "Skywatch {{version}} · {{latest}} is available"
   },
   "metrics": {
     "download": "Download",
@@ -1369,7 +1372,10 @@
     "notificationsDevRun": "Native notifications need the installed Skywatch app; a dev run can’t post them.",
     "signInTitle": "Sign in to Starlink",
     "showThroughputTray": "Show Throughput in System Tray",
-    "floatingWidget": "Floating Speed Widget"
+    "floatingWidget": "Floating Speed Widget",
+    "updateAvailable": "Update Available ({{version}})…",
+    "updateNotificationTitle": "Skywatch {{version}} is available",
+    "updateNotificationBody": "Open Skywatch to download the update."
   },
   "support": {
     "title": "Support Skywatch",
@@ -1379,5 +1385,14 @@
     "donate": "Buy me a coffee",
     "donateDesc": "Support development on Ko-fi",
     "inspiredBy": "Inspired by Dishylink"
+  },
+  "update": {
+    "title": "Skywatch {{version}} is available",
+    "body": "You're on {{current}}. Download the new version from the Skywatch website and install it over this one. Your history and settings are kept.",
+    "download": "Download",
+    "later": "Later",
+    "skip": "Skip this version",
+    "button": "Update",
+    "buttonAria": "Update available: {{version}}"
   }
 }

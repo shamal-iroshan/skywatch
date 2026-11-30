@@ -56,6 +56,17 @@ export interface Preferences {
    */
   trayReadoutMigrated: boolean;
 
+  /** Whether the app asks GitHub for new releases (Settings › App). On unless
+   *  switched off. */
+  checkForUpdates: boolean;
+
+  /** A release the user chose to skip: no popup or tray item for exactly it. */
+  skippedUpdateVersion: string | null;
+
+  /** The release a desktop notification was already posted for, so each new
+   *  version announces itself once, not on every launch. */
+  notifiedUpdateVersion: string | null;
+
   /** Drop the macOS tray icon, leaving only the throughput readout. Honoured
    *  only while `menuBarThroughput` is on. */
   hideTrayIcon: boolean;
@@ -93,6 +104,9 @@ const DEFAULTS: Preferences = {
   menuBarThroughput: true,
   throughputWidget: false,
   trayReadoutMigrated: true,
+  checkForUpdates: true,
+  skippedUpdateVersion: null,
+  notifiedUpdateVersion: null,
   hideTrayIcon: false,
   trayIconStyle: "original",
   windowBounds: null,
@@ -154,6 +168,11 @@ export function preferences(): Preferences {
           ? parsed.throughputWidget
           : legacy && process.platform === "win32" && parsed.menuBarThroughput === true,
       trayReadoutMigrated: true,
+      checkForUpdates: typeof parsed.checkForUpdates === "boolean" ? parsed.checkForUpdates : true,
+      skippedUpdateVersion:
+        typeof parsed.skippedUpdateVersion === "string" ? parsed.skippedUpdateVersion : null,
+      notifiedUpdateVersion:
+        typeof parsed.notifiedUpdateVersion === "string" ? parsed.notifiedUpdateVersion : null,
       hideTrayIcon: typeof parsed.hideTrayIcon === "boolean" ? parsed.hideTrayIcon : false,
       trayIconStyle:
         parsed.trayIconStyle === "template" || parsed.trayIconStyle === "outline"

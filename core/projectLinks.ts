@@ -5,7 +5,14 @@
 export const PROJECT_LINKS = {
   repo: "https://github.com/shamal-iroshan/skywatch",
   donate: "https://ko-fi.com/shamaliroshan",
+  // The download page picks the right installer for the visitor's system and
+  // always points at the latest release, so it is where an update sends people.
+  download: "https://shamal-iroshan.github.io/skywatch/",
 } as const;
+
+/** GitHub's answer for the newest published (non-draft, non-pre-release) release. */
+export const LATEST_RELEASE_API =
+  "https://api.github.com/repos/shamal-iroshan/skywatch/releases/latest";
 
 export type ProjectLinkKey = keyof typeof PROJECT_LINKS;
 

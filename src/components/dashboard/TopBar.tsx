@@ -13,6 +13,8 @@ import { formatUptime } from "../../lib/format";
 import { AlertsMenu } from "../alerts/AlertsMenu";
 import type { DeviceAlerts } from "../../hooks/useDeviceAlerts";
 import { WeatherStatus } from "./WeatherStatus";
+import { UpdateButton } from "../shared/UpdateNotice";
+import type { UpdateState } from "@core/updateCheck";
 
 interface TopBarProps {
   connectionState: DishConnectionState;
@@ -23,6 +25,9 @@ interface TopBarProps {
   notificationsOn: boolean;
   notificationsBlockedReason: string | null;
   onToggleNotifications: () => void;
+  /** Shown as a button while a newer, unskipped release exists. */
+  update?: UpdateState | null;
+  onOpenUpdate?: () => void;
 }
 
 const CONNECTION_LABEL: Record<DishConnectionState, TranslationKey> = {
@@ -64,6 +69,8 @@ export function TopBar({
   notificationsOn,
   notificationsBlockedReason,
   onToggleNotifications,
+  update,
+  onOpenUpdate,
 }: TopBarProps) {
   const { t } = useTranslation();
   const ThemeIcon = THEME_ICON[theme];
@@ -94,6 +101,9 @@ export function TopBar({
           )}
         </div>
 
+        {update?.available && !update.skipped && onOpenUpdate && (
+          <UpdateButton state={update} onOpen={onOpenUpdate} />
+        )}
         <AlertsMenu
           alerts={deviceAlerts}
           notificationsOn={notificationsOn}

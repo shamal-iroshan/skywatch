@@ -369,20 +369,36 @@ function throughputReadoutWanted(): boolean {
 function createTray(): void {
   tray = new Tray(process.platform === "darwin" ? macTrayImage() : appTrayImage());
   tray.setToolTip("Skywatch");
-  trayMenu = buildTrayMenu();
+  setTrayMenu(buildTrayMenu());
   // Left click opens the app; right click shows the menu (setContextMenu would make a
-  // left click open the menu too on macOS).
+  // left click open the menu too on macOS). Linux is set in setTrayMenu instead.
   tray.on("click", showWindow);
   tray.on("right-click", () => {
     if (trayMenu !== null) tray?.popUpContextMenu(trayMenu);
   });
 }
 
+/** Swap in a freshly built tray menu. Linux trays (AppIndicator / StatusNotifier, as
+ *  on Ubuntu) never emit click or right-click, so the menu has to be attached with
+ *  setContextMenu there, or right-clicking the icon shows nothing. */
+function setTrayMenu(menu: Menu): void {
+  trayMenu = menu;
+  syncLinuxTrayMenu();
+}
+
+/** Linux only picks up a changed item (a tick, a label) when the menu is attached
+ *  again, so call this after changing one. No-op elsewhere. */
+function syncLinuxTrayMenu(): void {
+  if (process.platform === "linux" && tray !== null && trayMenu !== null) {
+    tray.setContextMenu(trayMenu);
+  }
+}
+
 /** Tell the window, refresh the tray's update item, and post the one-off
  *  notification for a release not announced before. */
 function handleUpdateState(state: UpdateState): void {
   mainWindow?.webContents.send(UPDATE_STATE_CHANNEL, state);
-  if (tray !== null) trayMenu = buildTrayMenu();
+  if (tray !== null) setTrayMenu(buildTrayMenu());
   if (!state.available || state.skipped || state.latest === null) return;
   if (preferences().notifiedUpdateVersion === state.latest) return;
   if (!notificationsRequested(notificationState())) return;
@@ -660,6 +676,7 @@ function publishNotificationState(): void {
     notifyReasonItem.visible = problem !== null;
     notifyReasonItem.label = problem ?? "";
   }
+  syncLinuxTrayMenu();
   mainWindow?.webContents.send(NOTIFICATION_STATE_CHANNEL, state);
 }
 
@@ -825,6 +842,7 @@ function registerMenuBarThroughputHandler(): void {
     updateThroughputWatchdog();
     mainWindow?.webContents.send(MENUBAR_THROUGHPUT_CHANNEL, prefs.menuBarThroughput);
     if (hideIconItem !== null) hideIconItem.checked = prefs.hideTrayIcon;
+    syncLinuxTrayMenu();
     mainWindow?.webContents.send(HIDE_TRAY_ICON_CHANNEL, prefs.hideTrayIcon);
     mainWindow?.webContents.send(TRAY_ICON_STYLE_CHANNEL, prefs.trayIconStyle);
     mainWindow?.webContents.send(THROUGHPUT_WIDGET_CHANNEL, prefs.throughputWidget);

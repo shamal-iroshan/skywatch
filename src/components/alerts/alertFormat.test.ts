@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createI18n } from "@core/i18n/resources";
 import { deviceLabel, formatSpan, relativeTime } from "./alertFormat";
 
-const { t } = createI18n("en");
+const { t } = createI18n();
 
 describe("formatSpan", () => {
   it("never reports a zero-length episode", () => {

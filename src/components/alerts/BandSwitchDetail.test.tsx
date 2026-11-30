@@ -7,7 +7,6 @@ import { cleanup, render } from "vitest-browser-react";
 import type { OutageEvent } from "@core/telemetry";
 import type { ClientUsageTotal } from "@core/clientUsage";
 import { setApiHost } from "../../lib/apiHost";
-import { setLocale } from "../../lib/locale";
 import { OutageLog } from "./OutageLog";
 
 let totals: Partial<ClientUsageTotal>[] = [];
@@ -22,7 +21,6 @@ afterEach(() => {
   cleanup();
   totals = [];
   localStorage.clear();
-  setLocale("en");
 });
 
 const bodyText = () => document.body.textContent ?? "";

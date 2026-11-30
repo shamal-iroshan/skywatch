@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { createI18n } from "@core/i18n/resources";
 import { diagnoseRouterUnreachable, viewerOnRouterSubnet } from "./routerDiagnosis";
 
-const t = createI18n("en").t;
+const t = createI18n().t;
 
 describe("viewerOnRouterSubnet", () => {
   it("places a viewer sharing the router's /24 on its wire", () => {

@@ -3,7 +3,7 @@ import { canonicalCause, outageEventKind, outageEventMeta as meta } from "@core/
 import { createI18n } from "@core/i18n/resources";
 import { formatEventDuration } from "./format";
 
-const { t } = createI18n("en");
+const { t } = createI18n();
 const outageEventMeta = (cause: string) => meta(cause, t);
 
 describe("canonicalCause", () => {

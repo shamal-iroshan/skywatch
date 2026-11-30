@@ -9,19 +9,16 @@ import { cleanup, render } from "vitest-browser-react";
 import i18n from "i18next";
 import type { OutageReport } from "@core/postmortem";
 import type { OutageEvent } from "@core/telemetry";
-import { setLocale } from "../../lib/locale";
 import { OutageLog } from "./OutageLog";
 import { eventDetailKind, eventDetailSpan, eventDetailText } from "./eventDetail";
 
 beforeEach(() => {
   localStorage.clear();
-  setLocale("en");
 });
 
 afterEach(() => {
   cleanup();
   localStorage.clear();
-  setLocale("en");
 });
 
 const NOW = Date.now();
@@ -269,16 +266,6 @@ test("figures nobody recorded read as not recorded, never invented", () => {
   expect(text).toContain("Latency: not recorded");
   expect(text).toContain("Packet loss: not recorded");
   expect(text).toContain("Heater: Off");
-});
-
-test("the detail follows the chosen language", async () => {
-  setLocale("de");
-  render(<OutageLog outageEvents={[dishEvent]} reports={[report()]} />);
-
-  await page.getByRole("button", { name: /Netzunterbrechung|Ping/ }).click();
-  await expect.poll(bodyText).toContain("Ereignisdetails");
-  expect(bodyText()).toContain("Fünf Minuten vor dem Ausfall");
-  expect(bodyText()).toContain("JSON kopieren");
 });
 
 test("hovering an event's time shows its date, and clicking the time opens the event", async () => {

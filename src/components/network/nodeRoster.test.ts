@@ -3,7 +3,7 @@ import type { WifiClientJson, WifiNetworkConfigJson } from "@core/dishClient";
 import { createI18n } from "@core/i18n/resources";
 import { buildNodeRoster as build } from "./nodeRoster";
 
-const { t } = createI18n("en");
+const { t } = createI18n();
 const buildNodeRoster = (clients: WifiClientJson[], wifiConfig: WifiNetworkConfigJson | null) =>
   build(clients, wifiConfig, t);
 

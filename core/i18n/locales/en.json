@@ -762,12 +762,9 @@
   },
   "settings": {
     "section": "Settings section",
-    "language": "Language",
-    "languageDesc": "Interface display language",
-    "languageInfo": "Change the language used across the Skywatch interface.",
     "timeFormat": "Time format",
     "timeFormatDesc": "How times are shown across the app",
-    "timeFormatInfo": "Automatic follows your language: 12-hour for English, 24-hour for the others.",
+    "timeFormatInfo": "Automatic uses the 12-hour clock. Choose 24-hour to switch every time in the app.",
     "timeFormatAuto": "Automatic",
     "timeFormat12h": "12-hour",
     "timeFormat24h": "24-hour",

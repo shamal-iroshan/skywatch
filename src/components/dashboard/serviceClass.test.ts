@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createI18n } from "@core/i18n/resources";
 import { formatServiceClass } from "./serviceClass";
 
-const { t } = createI18n("en");
+const { t } = createI18n();
 
 describe("formatServiceClass", () => {
   it("separates roam from residential by mobility class", () => {

@@ -8,7 +8,7 @@ import type { MeterRule } from "./dataMeter";
 import { createI18n } from "./i18n/resources";
 import type { AlertSpec } from "./alertDefinitions";
 
-const { t } = createI18n("en");
+const { t } = createI18n();
 const firing = (spec: AlertSpec) => t(spec.firing, spec.vars);
 
 const GB = 1_000_000_000;

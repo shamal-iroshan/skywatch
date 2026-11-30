@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createI18n } from "@core/i18n/resources";
 import { formatActuatorState, formatAttitudeState, formatDeviceEnum } from "./format";
 
-const { t } = createI18n("en");
+const { t } = createI18n();
 
 describe("formatDeviceEnum", () => {
   it("renders enums the way the official app does", () => {

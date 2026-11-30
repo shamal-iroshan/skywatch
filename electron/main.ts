@@ -42,8 +42,7 @@ import {
   notificationsOnConfirmation,
   type NotificationState,
 } from "../core/alertNotification";
-import { isSupportedLocale } from "../core/i18n/locale";
-import { t, setLocale, onLocaleChanged } from "./i18n";
+import { t } from "./i18n";
 import {
   NOTIFICATION_STATE_CHANNEL,
   MENUBAR_THROUGHPUT_CHANNEL,
@@ -365,13 +364,7 @@ function throughputReadoutWanted(): boolean {
 function createTray(): void {
   tray = new Tray(process.platform === "darwin" ? macTrayImage() : appTrayImage());
   tray.setToolTip("Skywatch");
-  let menu = buildTrayMenu();
-  // The labels are translated text, so the menu is rebuilt when the window
-  // reports a new language; the items it holds are re-resolved from the new one.
-  onLocaleChanged(() => {
-    menu = buildTrayMenu();
-    publishNotificationState();
-  });
+  const menu = buildTrayMenu();
   // Left click opens the app; right click shows the menu (setContextMenu would make a
   // left click open the menu too on macOS).
   tray.on("click", showWindow);
@@ -706,11 +699,6 @@ function registerHostHandlers(): void {
   // from the host's own interfaces, plus the roster entry a window on the router's
   // network has since matched to them.
   ipcMain.handle("get-self-identity", () => hostIdentity());
-  // The window reports the interface language it uses; main follows, so the tray
-  // menu and the notifications it posts with no window open read the same way.
-  ipcMain.on("set-locale", (_event, locale: unknown) => {
-    if (isSupportedLocale(locale)) setLocale(locale);
-  });
   // Written whenever the window resolves this machine on a roster read over the LAN.
   ipcMain.handle("remember-self-device", (_event, clientId: unknown) => {
     if (typeof clientId === "number") rememberSelfDevice(clientId);

@@ -2,41 +2,21 @@ import { afterEach, beforeEach, describe, expect, test } from "vitest";
 import { cleanup, render } from "vitest-browser-react";
 import { page } from "vitest/browser";
 import { AppSettingsTab } from "./AppSettingsTab";
-import { setLocale } from "../../lib/locale";
 import { readTimeFormat } from "../../lib/timeFormat";
 
 afterEach(cleanup);
 
 beforeEach(() => {
   localStorage.clear();
-  setLocale("en");
 });
 
 describe("AppSettingsTab", () => {
-  test("renders the language selector and defaults to English", async () => {
+  test("renders the app settings, with no language picker", async () => {
     render(<AppSettingsTab clients={[]} />);
-    await expect.element(page.getByText("English", { exact: true })).toBeInTheDocument();
     await expect
       .element(page.getByText("How times are shown across the app", { exact: true }))
       .toBeInTheDocument();
-  });
-
-  test("translates settings tab copy when language is set to Spanish", async () => {
-    setLocale("es");
-    render(<AppSettingsTab clients={[]} />);
-    await expect.element(page.getByText("Español", { exact: true })).toBeInTheDocument();
-    await expect
-      .element(page.getByText("Cómo se muestran las horas en la aplicación", { exact: true }))
-      .toBeInTheDocument();
-  });
-
-  test("translates settings tab copy when language is set to French", async () => {
-    setLocale("fr");
-    render(<AppSettingsTab clients={[]} />);
-    await expect.element(page.getByText("Français", { exact: true })).toBeInTheDocument();
-    await expect
-      .element(page.getByText("Comment les heures s'affichent dans l'application", { exact: true }))
-      .toBeInTheDocument();
+    await expect.element(page.getByText("Language", { exact: true })).not.toBeInTheDocument();
   });
 
   test("the time format starts on Automatic and switches the app to a 24-hour clock", async () => {

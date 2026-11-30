@@ -25,11 +25,6 @@ contextBridge.exposeInMainWorld("skywatch", {
   // So the renderer can word a control for the host it runs on (menu bar on
   // macOS, taskbar on Windows) without sniffing the user agent.
   platform: process.platform,
-  // The language this window settled on. Main words its tray menu and the
-  // notifications it posts with no window open, so it follows the window.
-  setLocale: (locale: string): void => {
-    ipcRenderer.send("set-locale", locale);
-  },
   // The renderer has no shell; main opens the repo or donation page by key.
   openProjectLink: (key: ProjectLinkKey): void => {
     ipcRenderer.send("open-project-link", key);

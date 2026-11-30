@@ -10,7 +10,7 @@ import { dataLimitAlertSpec } from "./dataMeterAlert";
 import { createI18n } from "./i18n/resources";
 
 const NOW = 1_700_000_000_000;
-const { t } = createI18n("en");
+const { t } = createI18n();
 
 /** Drive the engine to produce a real transition rather than hand-building one,
  *  so the wording is tested against what a host actually receives. */
@@ -87,14 +87,6 @@ describe("describeTransition", () => {
     expect(describeTransition(transition!, t)).toMatchObject({
       title: "Skywatch alert",
       body: "Dish isn’t answering",
-    });
-  });
-
-  it("words the same transition in the host's own language", () => {
-    const { t: de } = createI18n("de");
-    expect(describeTransition(transitionFor({ dishWaterDetected: true }), de)).toMatchObject({
-      title: "Antenne-Warnung",
-      body: "Wasser in der Antenne erkannt",
     });
   });
 });

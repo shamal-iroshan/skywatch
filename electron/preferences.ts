@@ -14,7 +14,6 @@ import { app } from "electron";
 import { join } from "node:path";
 import { readFileSync, writeFileSync } from "node:fs";
 import { normalizeIpAddress } from "../core/ipAddress";
-import { isSupportedLocale, type SupportedLocale } from "../core/i18n/locale";
 
 export interface WindowBounds {
   x: number;
@@ -87,13 +86,6 @@ export interface Preferences {
    * is made from off the router's network, where an address match means nothing.
    */
   selfClientId: number | null;
-
-  /**
-   * The interface language the window settled on, so this process words its
-   * tray menu and notifications the same way with no window open. null until a
-   * window has reported one; the OS locale stands in until then.
-   */
-  locale: SupportedLocale | null;
 }
 
 const DEFAULTS: Preferences = {
@@ -106,7 +98,6 @@ const DEFAULTS: Preferences = {
   windowBounds: null,
   routerAddress: null,
   selfClientId: null,
-  locale: null,
 };
 
 /** A clientId is a uint32 the router issued, so anything else on disk is not one. */
@@ -171,7 +162,6 @@ export function preferences(): Preferences {
       windowBounds: isWindowBounds(parsed.windowBounds) ? parsed.windowBounds : null,
       routerAddress: storedAddress(parsed.routerAddress),
       selfClientId: storedClientId(parsed.selfClientId),
-      locale: isSupportedLocale(parsed.locale) ? parsed.locale : null,
     };
   } catch {
     // No file yet, or unreadable. Either way the defaults are the answer.

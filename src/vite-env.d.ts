@@ -15,9 +15,6 @@ interface Window {
     // The host OS ("darwin" | "win32" | "linux" | …), so a control can name the
     // right surface (menu bar vs taskbar) without sniffing the user agent.
     platform: string;
-    // Tells main which interface language this window uses, so its tray menu
-    // and notifications match.
-    setLocale?: (locale: string) => void;
     // Opens the repo or donation page in the default browser.
     openProjectLink?: (key: "repo" | "donate") => void;
     signIn: () => Promise<{ ok: boolean; message?: string }>;

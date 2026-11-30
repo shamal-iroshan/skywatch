@@ -21,13 +21,6 @@ import { SettingRow, selectContentClass, selectItemClass, triggerClass } from ".
 import { CoffeeIcon, StarIcon } from "lucide-react";
 import { actionButton } from "../ui/action-button";
 import { openProjectLink } from "../../lib/projectLinks";
-import {
-  readLocale,
-  setLocale,
-  subscribeToLocale,
-  SUPPORTED_LOCALES,
-  type SupportedLocale,
-} from "../../lib/locale";
 import { selfDeviceHost } from "../../lib/selfDeviceHost";
 import {
   readTimeFormat,
@@ -167,33 +160,6 @@ function useTrayIconStyle(): [TrayIconStyle, (style: TrayIconStyle) => void] | n
 }
 
 const NO_SELF_DEVICE = "none";
-
-/** Language selector row: switches UI locale dynamically. */
-function LanguageRow() {
-  const { t } = useTranslation();
-  const locale = useSyncExternalStore(subscribeToLocale, readLocale);
-
-  return (
-    <SettingRow
-      title={t("settings.language")}
-      caption={t("settings.languageDesc")}
-      info={t("settings.languageInfo")}
-    >
-      <Select value={locale} onValueChange={(value) => setLocale(value as SupportedLocale)}>
-        <SelectTrigger className={triggerClass} style={{ width: 138 }}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent className={selectContentClass}>
-          {SUPPORTED_LOCALES.map((option) => (
-            <SelectItem key={option.code} value={option.code} className={selectItemClass}>
-              {option.nativeLabel}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </SettingRow>
-  );
-}
 
 const TIME_FORMAT_LABEL = {
   auto: "settings.timeFormatAuto",
@@ -423,7 +389,6 @@ export function AppSettingsTab({ clients }: { clients: WifiClientJson[] }) {
 
   return (
     <>
-      <LanguageRow />
       <TimeFormatRow />
 
       <SelfDeviceRow clients={clients} />

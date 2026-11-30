@@ -78,7 +78,7 @@ describe("dishStatus", () => {
 });
 
 describe("formatUptime", () => {
-  const { t } = createI18n("en");
+  const { t } = createI18n();
   it("formats across units", () => {
     expect(formatUptime(45, t)).toBe("45s");
     expect(formatUptime(271, t)).toBe("4m 31s");
@@ -106,7 +106,7 @@ describe("allowance / unlimited", () => {
 
 describe("dishDisplayName", () => {
   it("names by the last 6 hex of the terminal id, like the portal", () => {
-    const { t } = createI18n("en");
+    const { t } = createI18n();
     expect(
       dishDisplayName({ userTerminalId: "01000000-00000000-004c8bb9" } as CloudTerminal, t),
     ).toBe("STARLINK 4C8BB9");

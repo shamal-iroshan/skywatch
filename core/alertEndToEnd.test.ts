@@ -12,7 +12,7 @@ import { OUTAGE_SAMPLE_RUN, isStarlinkOutage } from "./telemetry";
 import { createI18n } from "./i18n/resources";
 
 const START = 1_700_000_000_000;
-const { t } = createI18n("en");
+const { t } = createI18n();
 const POLL_MS = 5_000;
 
 /** Stands in for a host: engine, throttle, and whatever it would have shown. */

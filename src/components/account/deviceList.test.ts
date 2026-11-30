@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import { createI18n } from "@core/i18n/resources";
 import { buildDeviceList } from "./deviceList";
 
-const { t } = createI18n("en");
+const { t } = createI18n();
 import { lanOnlineDeviceIds } from "../../lib/lanPresence";
 import type { CloudTerminal, DeviceTelemetry } from "../../lib/starlinkCloud";
 

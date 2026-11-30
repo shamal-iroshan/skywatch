@@ -18,15 +18,15 @@ a clean rebrand:
 - Do **not** reintroduce "Dishylink", the old author, their donation links, Jobmate,
   store-review or "what's new" prompts anywhere else. The only allowed mention is the
   small "Inspired by Dishylink" line in the sidebar support popover
-  (`support.inspiredBy` in the locales).
-- Sanity check (should only hit the five `inspiredBy` locale strings):
+  (`support.inspiredBy` in `en.json`).
+- Sanity check (should only hit the `inspiredBy` string in `en.json`):
   `grep -rniE "dishylink|daveyhert|jobmate" --exclude-dir={node_modules,release,.git,dist,dist-electron} --exclude={package-lock.json,LICENSE,oui.json,CLAUDE.md} .`
 
 ## Layout
 
 - `src/` React dashboard (Tailwind v4, radix-ui, `motion`). Entry `src/App.tsx`.
 - `core/` host-agnostic logic: gRPC-web transport, dish/router clients, telemetry,
-  alert engine, data-meter rules, i18n locales (`core/i18n/locales/{en,de,es,fr,pt}.json`),
+  alert engine, data-meter rules, the English text catalog (`core/i18n/locales/en.json`),
   and `core/projectLinks.ts` (repo + Ko-fi URLs).
 - `collector/` the "historian" recorder (runs inside the app; standalone via `npm run historian`).
 - `electron/` desktop shell: window, tray/menu-bar throughput, notifications, login item,
@@ -93,7 +93,8 @@ Minimal, flat, bordered surfaces. No blur, glass or heavy shadows.
 - `OutageLog*.test.tsx` select rows with `.thin-scroll > div`; don't wrap event rows.
 - `TelemetryChart.test.tsx` counts `rect[fill="var(--status-critical)"]` and
   `rect[fill="var(--ink-muted)"]`; keep those literal fill attributes.
-- `src/i18n/index.test.ts` checks key parity: add or remove a key in **all five** locales.
+- The app is **English-only** (other languages were removed on purpose). UI text still goes
+  through `t()` with keys in `core/i18n/locales/en.json`; don't add a language picker back.
 - Keep `data-slot` / `data-tone` attributes that tests query.
 
 ## Hardware safety (from README)

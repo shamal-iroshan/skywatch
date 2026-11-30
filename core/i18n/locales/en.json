@@ -753,9 +753,13 @@
     "starlinkAccount": "Starlink account"
   },
   "status": {
-    "connecting": "connecting",
-    "online": "online",
-    "dishUnreachable": "dish unreachable",
+    "connecting": "Connecting…",
+    "dishUnreachable": "Dish unreachable",
+    "good": "Connection good",
+    "fair": "Connection fair",
+    "poor": "Connection poor",
+    "figures": "{{latency}} ms · {{success}}% pings",
+    "verdictTip": "Judged from the last minute: good means almost every ping to Starlink is answered quickly. Fair means some are dropped or slow (calls may stutter); poor means the link is dropping out.",
     "uptime": "up {{duration}}",
     "colorTheme": "Color theme: {{theme}}",
     "switchTheme": "Color theme: {{theme}}. Switch to {{next}}."

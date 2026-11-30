@@ -1,5 +1,5 @@
-// Sticky status strip: wordmark on the left; live connection state, dish
-// identity, alerts and the theme toggle on the right.
+// Sticky status strip: wordmark on the left; a plain verdict on the connection
+// with its live figures, dish identity, alerts and the theme toggle on the right.
 
 import { LaptopIcon } from "../../assets/icons/LaptopIcon";
 import { useTranslation } from "react-i18next";
@@ -15,6 +15,8 @@ import type { DeviceAlerts } from "../../hooks/useDeviceAlerts";
 import { WeatherStatus } from "./WeatherStatus";
 import { UpdateButton } from "../shared/UpdateNotice";
 import type { UpdateState } from "@core/updateCheck";
+import { connectionVerdict, type ConnectionVerdict } from "./connectionVerdict";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
 interface TopBarProps {
   connectionState: DishConnectionState;
@@ -28,21 +30,37 @@ interface TopBarProps {
   /** Shown as a button while a newer, unskipped release exists. */
   update?: UpdateState | null;
   onOpenUpdate?: () => void;
+  /** The dish's live PoP ping, or null when it has none. */
+  latencyMs: number | null;
+  /** Share of pings answered over the last minute (0 when there is no reading). */
+  pingSuccessPercent: number;
 }
 
-const CONNECTION_LABEL: Record<DishConnectionState, TranslationKey> = {
+const VERDICT_LABEL: Record<ConnectionVerdict, TranslationKey> = {
   connecting: "status.connecting",
-  online: "status.online",
   unreachable: "status.dishUnreachable",
+  good: "status.good",
+  fair: "status.fair",
+  poor: "status.poor",
 };
 
 // The status dot: a 7px disc that pulses while the link is live or being found,
 // and sits still once the dish is unreachable.
 const statusDot = "size-[7px] flex-none rounded-full";
-const CONNECTION_DOT: Record<DishConnectionState, string> = {
+const VERDICT_DOT: Record<ConnectionVerdict, string> = {
   connecting: "bg-ink-muted animate-[status-pulse_1s_ease-in-out_infinite]",
-  online: "bg-status-good animate-[status-pulse_2.2s_ease-in-out_infinite]",
+  good: "bg-status-good animate-[status-pulse_2.2s_ease-in-out_infinite]",
+  fair: "bg-status-warn animate-[status-pulse_2.2s_ease-in-out_infinite]",
+  poor: "bg-status-critical animate-[status-pulse_1.4s_ease-in-out_infinite]",
   unreachable: "bg-status-critical",
+};
+// Good stays quiet; anything worse is said in its colour.
+const VERDICT_TEXT: Record<ConnectionVerdict, string> = {
+  connecting: "",
+  good: "text-ink",
+  fair: "text-status-warn",
+  poor: "text-status-critical",
+  unreachable: "text-status-critical",
 };
 
 // One face per mode; the button shows the mode it is in.
@@ -71,9 +89,13 @@ export function TopBar({
   onToggleNotifications,
   update,
   onOpenUpdate,
+  latencyMs,
+  pingSuccessPercent,
 }: TopBarProps) {
   const { t } = useTranslation();
   const ThemeIcon = THEME_ICON[theme];
+  const verdict = connectionVerdict(connectionState, latencyMs, pingSuccessPercent);
+  const hasFigures = connectionState === "online" && pingSuccessPercent > 0;
 
   return (
     <header className='sticky top-0 z-20 flex h-[52px] items-center justify-between gap-4 border-b border-hairline bg-page px-6'>
@@ -82,10 +104,27 @@ export function TopBar({
       </div>
       <div className='flex flex-none flex-wrap items-center justify-end gap-3'>
         <div className='flex items-center gap-2.5'>
-          <span className={statusItem}>
-            <span className={`${statusDot} ${CONNECTION_DOT[connectionState]} `} />
-            {t(CONNECTION_LABEL[connectionState])}
-          </span>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span data-slot='connection-summary' tabIndex={0} className={statusItem}>
+                <span className={`${statusDot} ${VERDICT_DOT[verdict]}`} />
+                <span className={`font-medium ${VERDICT_TEXT[verdict]}`}>
+                  {t(VERDICT_LABEL[verdict])}
+                </span>
+                {hasFigures && (
+                  <span className='font-mono text-[11.5px] text-ink-muted tabular-nums max-[1180px]:hidden'>
+                    {t("status.figures", {
+                      latency: latencyMs === null ? "–" : latencyMs.toFixed(0),
+                      success: pingSuccessPercent.toFixed(1),
+                    })}
+                  </span>
+                )}
+              </span>
+            </TooltipTrigger>
+            <TooltipContent side='bottom' className='max-w-[300px] text-left'>
+              {t("status.verdictTip")}
+            </TooltipContent>
+          </Tooltip>
           <WeatherStatus alerts={deviceAlerts} className={statusDivider} />
           {status?.deviceInfo?.countryCode && (
             <span className={`${statusItem} ${statusDivider}`}>

@@ -40,6 +40,7 @@ import { useTheme } from "./hooks/useTheme";
 import { dishModelFor } from "./lib/dishMesh";
 import { useUpdateState } from "./hooks/useUpdateState";
 import { UpdateDialog } from "./components/shared/UpdateNotice";
+import { readRouterLatencyMs } from "@core/telemetry";
 
 export default function App() {
   const { t } = useTranslation();
@@ -159,6 +160,8 @@ export default function App() {
                 onToggleNotifications={() => void toggleNotifications()}
                 update={update}
                 onOpenUpdate={() => setUpdateForced(true)}
+                latencyMs={readRouterLatencyMs(status?.popPingLatencyMs)}
+                pingSuccessPercent={recentPingSuccessPercent}
               />
 
               <DashboardView

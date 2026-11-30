@@ -104,6 +104,18 @@ The router has rebooted under polling load. Reuse the existing status feed.
 
 ## Header status and tray throughput
 
+- Connection verdict: the header says "Connection good / fair / poor" (or Connecting… /
+  Dish unreachable) with the live "38 ms · 99.8% pings" beside it (hidden under 1180px).
+  Thresholds live in `dashboard/connectionVerdict.ts` (fair: <98% pings or >120 ms; poor:
+  <90% pings). Judged from the last minute's figures only; no new polling.
+- Today card (`dashboard/TodayCard.tsx`, top of the dashboard): data used, outages,
+  downtime and energy since local midnight. Data/energy from the recorder's `/api/usage` and
+  `/api/energy?range=today`; outages/downtime from `todaySummary.ts`, which counts only what
+  the events log rates as an outage and merges overlapping dish/recorder spans.
+- Event rows: `EventKindMark` is a tinted icon chip. Colour = kind (outage red, degraded
+  **amber `--status-warn`**, info grey); icon = cause (`alerts/eventIcon.ts`). Degraded used
+  to be pink `--chart-warm`, which looked the same as outage red.
+
 - Weather: the dish alert `lowerSignalThanPredicted` ("Weather interference") also shows
   as an amber badge beside the connection status (`dashboard/WeatherStatus.tsx`, lookup in
   `dashboard/weatherAlert.ts`; add keys to `WEATHER_ALERT_KEYS` to widen it). Warnings use

@@ -30,11 +30,17 @@ session is created or stored.
 
 ## Third parties
 
-The one exception to "never leaves your machine": the in-app speed test
-measures your connection against Cloudflare's public speed-test
-infrastructure, the same way any browser-based speed test does. That request
-carries no personal data beyond what any internet connection to Cloudflare
-already involves.
+Two features reach outside your network, and neither sends your Starlink data:
+
+- **Speed test.** The in-app speed test measures your connection against
+  Cloudflare's public speed-test infrastructure, the same way any
+  browser-based speed test does. That request carries no personal data beyond
+  what any internet connection to Cloudflare already involves.
+- **Update check.** A few times a day the app asks GitHub's public API which
+  Skywatch version is the latest, so it can tell you when an update is out.
+  The request carries nothing about you or your Starlink, only what any web
+  request to GitHub involves. You can switch it off in Settings › App ›
+  Check for updates.
 
 ## Changes
 

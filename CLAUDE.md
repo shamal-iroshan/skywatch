@@ -120,6 +120,19 @@ The router has rebooted under polling load. Reuse the existing status feed.
   Windows/Linux settings files.
 - Windows hides new tray icons in the overflow (^) by default; users must pin it.
 
+## Update check
+
+- `electron/updateCheck.ts` asks GitHub's `/releases/latest` (`LATEST_RELEASE_API` in
+  `core/projectLinks.ts`) 15 s after launch and every 6 h; version maths in
+  `core/updateCheck.ts`. Detection only: nothing is downloaded or installed (builds are
+  unsigned), the user installs over the old version from the download page
+  (`PROJECT_LINKS.download`, the Pages site).
+- A newer release shows a popup (`shared/UpdateNotice.tsx`: Download / Later / Skip this
+  version), an "Update" button in the header, a tray menu item, and one desktop
+  notification per version (`notifiedUpdateVersion`). Prefs: `checkForUpdates` (Settings ›
+  App switch), `skippedUpdateVersion`. Mentioned in `PRIVACY.md`.
+- Runs in dev too: lower the version in `package.json` to see the popup.
+
 ## Icons
 
 - Source of truth: `build/icon.svg` (open ring + dot on a `#111111` rounded square).

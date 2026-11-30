@@ -124,9 +124,12 @@ The router has rebooted under polling load. Reuse the existing status feed.
   beside the menu-bar icon via `Tray.setTitle` (macOS-only API). Windows and Linux draw it
   **into the tray icon** with a 4×7 pixel font (`electron/trayReadout.ts`): blue top row =
   download, orange bottom row = upload, right-aligned, in Mb/s; no arrows (they made the
-  text too small to read at GNOME's 16–22 px); the tooltip shows "↓ … ↑ …" with units. Windows gets a
-  16px image plus a 2x representation; Linux a 32px image. Repaints only when the figures
-  change.
+  text too small to read at GNOME's 16–22 px); the tooltip shows "↓ … ↑ …" with units
+  (not on Linux: GNOME shows no tray tooltips, so it stays "Skywatch"). Both get a 16px image
+  plus a 2x representation; a bare 32px image on Linux made GNOME's hover highlight oval.
+  Repaints only when the figures change, and never while the tray menu is open
+  (`trayMenuOpen`, set by the menu's `menu-will-show`/`menu-will-close`, 60 s safety):
+  per-second icon/tooltip updates made the open menu flicker on Ubuntu (1.0.2).
 - Windows also keeps the old floating pill (`throughputWidget.ts`) as a separate opt-in pref
   `throughputWidget`. `trayReadoutMigrated` turned the readout on once for older
   Windows/Linux settings files.
@@ -174,7 +177,9 @@ The router has rebooted under polling load. Reuse the existing status feed.
 
 ## Releases
 
-- Version in `package.json` (currently 1.0.2). Bump with
+- Version in `package.json` (currently 1.0.2). Versioning: new features bump the middle number (1.1.0),
+  fix-only releases the last (1.1.1). 1.0.2 shipped features under a patch number by mistake,
+  so the next release is **1.1.0**. Bump with
   `npm version X.Y.Z --no-git-tag-version`, commit, then `git tag vX.Y.Z && git push origin main vX.Y.Z`.
 - `release.yml` builds mac/win/linux on tag push and publishes a GitHub release with
   generated notes. Installers are unsigned (macOS ad-hoc signed for notifications).

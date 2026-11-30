@@ -169,6 +169,13 @@ let widgetItem: MenuItem | null = null;
 // What the Windows/Linux tray icon currently shows: the rates it was drawn for,
 // or null for the app icon. Repainted only when the drawn figures change.
 let trayReadoutKey: string | null = null;
+let trayToolTip: string | null = null;
+// Linux redraws an open tray menu whenever the icon or tooltip changes, so the
+// once-a-second readout made it flicker. While the menu is open the readout holds
+// still. A safety timer lets it go again in case the close event never arrives.
+let trayMenuOpen = false;
+let trayMenuOpenTimer: ReturnType<typeof setTimeout> | null = null;
+const TRAY_MENU_HOLD_MAX_MS = 60_000;
 // Rebuilt when the update state changes, so the update item can come and go.
 let trayMenu: Menu | null = null;
 
@@ -327,14 +334,11 @@ function appTrayImage() {
   return image.isEmpty() ? image : image.resize({ width: 18, height: 18 });
 }
 
-/** The ↓/↑ rates drawn as the tray icon. Windows gets a 16px image with a 2x
- *  representation for high-DPI taskbars; Linux panels scale whatever they are
- *  given, so they get the 32px drawing. */
+/** The ↓/↑ rates drawn as the tray icon: a 16px image with a 2x representation for
+ *  high-DPI panels. Linux once got the bare 32px drawing, which GNOME drew larger
+ *  than the 18px app icon, stretching the hover highlight into an oval. */
 function readoutTrayImage(downBps: number, upBps: number) {
   const large = renderReadout(downBps, upBps, 2);
-  if (process.platform === "linux") {
-    return nativeImage.createFromBitmap(large.buffer, { width: large.width, height: large.height });
-  }
   const small = renderReadout(downBps, upBps, 1);
   const image = nativeImage.createFromBitmap(small.buffer, {
     width: small.width,
@@ -355,7 +359,7 @@ function readoutTrayImage(downBps: number, upBps: number) {
 function paintTrayReadout(rates: { downBps: number; upBps: number } | null): void {
   if (tray === null) return;
   const key = rates ? `${compactMbps(rates.downBps)}/${compactMbps(rates.upBps)}` : null;
-  if (key === trayReadoutKey) return;
+  if (key === trayReadoutKey || trayMenuOpen) return;
   trayReadoutKey = key;
   tray.setImage(rates ? readoutTrayImage(rates.downBps, rates.upBps) : appTrayImage());
 }
@@ -368,7 +372,7 @@ function throughputReadoutWanted(): boolean {
 
 function createTray(): void {
   tray = new Tray(process.platform === "darwin" ? macTrayImage() : appTrayImage());
-  tray.setToolTip("Skywatch");
+  setTrayToolTip("Skywatch");
   setTrayMenu(buildTrayMenu());
   // Left click opens the app; right click shows the menu (setContextMenu would make a
   // left click open the menu too on macOS). Linux is set in setTrayMenu instead.
@@ -383,7 +387,27 @@ function createTray(): void {
  *  setContextMenu there, or right-clicking the icon shows nothing. */
 function setTrayMenu(menu: Menu): void {
   trayMenu = menu;
+  menu.on("menu-will-show", () => {
+    trayMenuOpen = true;
+    if (trayMenuOpenTimer !== null) clearTimeout(trayMenuOpenTimer);
+    trayMenuOpenTimer = setTimeout(releaseTrayMenuHold, TRAY_MENU_HOLD_MAX_MS);
+  });
+  menu.on("menu-will-close", releaseTrayMenuHold);
   syncLinuxTrayMenu();
+}
+
+/** The menu closed (or the hold ran out): let the readout move again. */
+function releaseTrayMenuHold(): void {
+  trayMenuOpen = false;
+  if (trayMenuOpenTimer !== null) clearTimeout(trayMenuOpenTimer);
+  trayMenuOpenTimer = null;
+}
+
+/** The tray tooltip, set only when its text changes or the menu is closed. */
+function setTrayToolTip(text: string): void {
+  if (tray === null || text === trayToolTip || trayMenuOpen) return;
+  trayToolTip = text;
+  tray.setToolTip(text);
 }
 
 /** Linux only picks up a changed item (a tick, a label) when the menu is attached
@@ -542,9 +566,13 @@ function applyMenuBarThroughput(): void {
   const prefs = preferences();
   const trayOn = prefs.menuBarThroughput;
   const widgetOn = process.platform === "win32" && prefs.throughputWidget;
-  if (throughputItem !== null) throughputItem.checked = trayOn;
-  if (widgetItem !== null) widgetItem.checked = prefs.throughputWidget;
-  if (hideIconItem !== null) hideIconItem.visible = trayOn;
+  // Written only on change: this runs every second, and touching a menu item is
+  // not free on every platform.
+  if (throughputItem !== null && throughputItem.checked !== trayOn) throughputItem.checked = trayOn;
+  if (widgetItem !== null && widgetItem.checked !== prefs.throughputWidget) {
+    widgetItem.checked = prefs.throughputWidget;
+  }
+  if (hideIconItem !== null && hideIconItem.visible !== trayOn) hideIconItem.visible = trayOn;
   applyTrayIcon();
 
   const sample = latestThroughput;
@@ -564,8 +592,10 @@ function applyMenuBarThroughput(): void {
     paintTrayReadout(trayOn ? { downBps, upBps } : null);
   }
 
-  tray.setToolTip(
-    trayOn || widgetOn
+  // GNOME's tray shows no tooltips, and a per-second tooltip change is one more
+  // redraw of the icon (and any open menu), so Linux keeps it fixed.
+  setTrayToolTip(
+    (trayOn || widgetOn) && process.platform !== "linux"
       ? `Skywatch\n↓ ${formatSpacedRate(downBps)}   ↑ ${formatSpacedRate(upBps)}`
       : "Skywatch",
   );

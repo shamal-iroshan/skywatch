@@ -880,7 +880,8 @@
     "floatingWidgetDesc": "A small ↓/↑ pill you can drag anywhere on screen",
     "checkForUpdates": "Check for updates",
     "checkForUpdatesDesc": "Ask GitHub for new releases now and then. Nothing about you or your Starlink is sent.",
-    "aboutUpdate": "Skywatch {{version}} · {{latest}} is available"
+    "aboutUpdate": "Skywatch {{version}} · {{latest}} is available",
+    "feedback": "Feedback"
   },
   "metrics": {
     "download": "Download",
@@ -1375,7 +1376,8 @@
     "floatingWidget": "Floating Speed Widget",
     "updateAvailable": "Update Available ({{version}})…",
     "updateNotificationTitle": "Skywatch {{version}} is available",
-    "updateNotificationBody": "Open Skywatch to download the update."
+    "updateNotificationBody": "Open Skywatch to download the update.",
+    "sendFeedback": "Send Feedback…"
   },
   "support": {
     "title": "Support Skywatch",

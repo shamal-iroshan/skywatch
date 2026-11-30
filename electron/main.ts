@@ -32,7 +32,7 @@ import { startCloud, handleCloudRequest, signIn } from "./cloud";
 import { hostIdentity, rememberSelfDevice } from "./selfDevice";
 import { normalizeIpAddress, type RouterAddress } from "../core/ipAddress";
 import { ROUTER_LAN_ADDRESS } from "../core/dishClient";
-import { PROJECT_LINKS, isProjectLinkKey } from "../core/projectLinks";
+import { PROJECT_LINKS, feedbackUrl, isProjectLinkKey } from "../core/projectLinks";
 import { preferences, setPreference, onPreferencesChanged, type WindowBounds } from "./preferences";
 import {
   describeTransition,
@@ -394,6 +394,12 @@ function syncLinuxTrayMenu(): void {
   }
 }
 
+/** A project link's address. Feedback carries this build's version and OS so the
+ *  form arrives pre-filled; main builds it, so the window never supplies a URL. */
+function projectLinkUrl(key: keyof typeof PROJECT_LINKS): string {
+  return key === "feedback" ? feedbackUrl(app.getVersion(), process.platform) : PROJECT_LINKS[key];
+}
+
 /** Tell the window, refresh the tray's update item, and post the one-off
  *  notification for a release not announced before. */
 function handleUpdateState(state: UpdateState): void {
@@ -494,6 +500,10 @@ function buildTrayMenu(): Menu {
       },
     },
     { type: "separator" },
+    {
+      label: t("desktop.sendFeedback"),
+      click: () => void shell.openExternal(projectLinkUrl("feedback")),
+    },
     { label: t("desktop.quit"), role: "quit" },
   ]);
   notifyItem = menu.getMenuItemById(NOTIFY_ITEM_ID);
@@ -755,7 +765,7 @@ function registerHostHandlers(): void {
   // Opens the repo, donation or download page. Takes a key, never a URL, so the
   // renderer can only ever reach the fixed links in core/projectLinks.ts.
   ipcMain.on("open-project-link", (_event, key: unknown) => {
-    if (isProjectLinkKey(key)) void shell.openExternal(PROJECT_LINKS[key]);
+    if (isProjectLinkKey(key)) void shell.openExternal(projectLinkUrl(key));
   });
   // The update check: its state, the Settings switch, and "Skip this version".
   ipcMain.handle("get-update-state", () => updateState());

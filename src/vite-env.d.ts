@@ -16,7 +16,7 @@ interface Window {
     // right surface (menu bar vs taskbar) without sniffing the user agent.
     platform: string;
     // Opens the repo or donation page in the default browser.
-    openProjectLink?: (key: "repo" | "donate" | "download") => void;
+    openProjectLink?: (key: import("@core/projectLinks").ProjectLinkKey) => void;
     // Update check (main asks GitHub for the latest release).
     updateState?: () => Promise<import("@core/updateCheck").UpdateState>;
     setUpdateChecks?: (on: boolean) => Promise<import("@core/updateCheck").UpdateState>;

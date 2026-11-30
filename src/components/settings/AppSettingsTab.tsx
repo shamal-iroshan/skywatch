@@ -18,7 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { SettingRow, selectContentClass, selectItemClass, triggerClass } from "./settingsChrome";
-import { CoffeeIcon, StarIcon } from "lucide-react";
+import { CoffeeIcon, MessageSquareIcon, StarIcon } from "lucide-react";
 import { actionButton } from "../ui/action-button";
 import { openProjectLink } from "../../lib/projectLinks";
 import { useUpdateState } from "../../hooks/useUpdateState";
@@ -382,6 +382,10 @@ function AboutRow() {
       <button type='button' className={linkButton} onClick={() => openProjectLink("donate")}>
         <CoffeeIcon className='size-3.5' strokeWidth={1.75} />
         Ko-fi
+      </button>
+      <button type='button' className={linkButton} onClick={() => openProjectLink("feedback")}>
+        <MessageSquareIcon className='size-3.5' strokeWidth={1.75} />
+        {t("settings.feedback")}
       </button>
     </SettingRow>
   );

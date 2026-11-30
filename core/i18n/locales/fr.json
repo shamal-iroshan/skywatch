@@ -883,7 +883,10 @@
     "network": "Réseau",
     "bypass": "Contournement",
     "about": "À propos",
-    "aboutDesc": "Skywatch {{version}}"
+    "aboutDesc": "Skywatch {{version}}",
+    "systemTray": "la zone de notification",
+    "floatingWidget": "Widget de débit flottant",
+    "floatingWidgetDesc": "Une petite pastille ↓/↑ à déplacer n’importe où sur l’écran"
   },
   "metrics": {
     "download": "Téléchargement",
@@ -1380,7 +1383,9 @@
     "quit": "Quitter Skywatch",
     "notificationsUndeliverable": "macOS ne délivre pas les notifications — autorisez Skywatch dans Réglages Système ▸ Notifications.",
     "notificationsDevRun": "Les notifications natives nécessitent l'application Skywatch installée ; une exécution de développement ne peut pas les afficher.",
-    "signInTitle": "Se connecter à Starlink"
+    "signInTitle": "Se connecter à Starlink",
+    "showThroughputTray": "Afficher le débit dans la zone de notification",
+    "floatingWidget": "Widget de débit flottant"
   },
   "support": {
     "title": "Soutenir Skywatch",

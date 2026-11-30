@@ -877,7 +877,10 @@
     "network": "Netzwerk",
     "bypass": "Bypass",
     "about": "Über",
-    "aboutDesc": "Skywatch {{version}}"
+    "aboutDesc": "Skywatch {{version}}",
+    "systemTray": "Systemleiste",
+    "floatingWidget": "Schwebendes Durchsatz-Widget",
+    "floatingWidgetDesc": "Eine kleine ↓/↑-Anzeige, die sich frei auf dem Bildschirm verschieben lässt"
   },
   "metrics": {
     "download": "Download",
@@ -1367,7 +1370,9 @@
     "quit": "Skywatch beenden",
     "notificationsUndeliverable": "macOS stellt keine Benachrichtigungen zu – erlauben Sie Skywatch unter Systemeinstellungen ▸ Mitteilungen.",
     "notificationsDevRun": "Native Benachrichtigungen brauchen die installierte Skywatch-App; ein Entwicklungslauf kann sie nicht anzeigen.",
-    "signInTitle": "Bei Starlink anmelden"
+    "signInTitle": "Bei Starlink anmelden",
+    "showThroughputTray": "Durchsatz in der Systemleiste anzeigen",
+    "floatingWidget": "Schwebendes Durchsatz-Widget"
   },
   "support": {
     "title": "Skywatch unterstützen",

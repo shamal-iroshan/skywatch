@@ -883,7 +883,10 @@
     "network": "Red",
     "bypass": "Bypass",
     "about": "Acerca de",
-    "aboutDesc": "Skywatch {{version}}"
+    "aboutDesc": "Skywatch {{version}}",
+    "systemTray": "la bandeja del sistema",
+    "floatingWidget": "Widget flotante de velocidad",
+    "floatingWidgetDesc": "Una pequeña pastilla ↓/↑ que puedes arrastrar a cualquier parte de la pantalla"
   },
   "metrics": {
     "download": "Descarga",
@@ -1380,7 +1383,9 @@
     "quit": "Salir de Skywatch",
     "notificationsUndeliverable": "macOS no está entregando las notificaciones; permite Skywatch en Ajustes del Sistema ▸ Notificaciones.",
     "notificationsDevRun": "Las notificaciones nativas necesitan la aplicación Skywatch instalada; una ejecución de desarrollo no puede mostrarlas.",
-    "signInTitle": "Iniciar sesión en Starlink"
+    "signInTitle": "Iniciar sesión en Starlink",
+    "showThroughputTray": "Mostrar velocidad en la bandeja del sistema",
+    "floatingWidget": "Widget flotante de velocidad"
   },
   "support": {
     "title": "Apoya Skywatch",

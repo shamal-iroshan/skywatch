@@ -38,12 +38,16 @@ interface Window {
     // rendering there.
     routerAddress?: () => Promise<RouterAddress>;
     setRouterAddress?: (address: string | null) => Promise<RouterAddress | null>;
-    // The throughput-readout controls — macOS menu bar or Windows taskbar —
-    // exposed by the preload only on those platforms, so they are optional, and
-    // the settings toggle renders only where `setMenuBarThroughput` is present.
+    // The throughput-readout controls — the macOS menu bar, or the tray icon on
+    // Windows and Linux. Optional because the browser build has no host, and the
+    // settings toggle renders only where `setMenuBarThroughput` is present.
     menuBarThroughput?: () => Promise<boolean>;
     setMenuBarThroughput?: (on: boolean) => Promise<boolean>;
     onMenuBarThroughput?: (listener: (on: boolean) => void) => () => void;
+    // Windows only: the floating ↓/↑ widget.
+    throughputWidget?: () => Promise<boolean>;
+    setThroughputWidget?: (on: boolean) => Promise<boolean>;
+    onThroughputWidget?: (listener: (on: boolean) => void) => () => void;
     reportThroughput?: (downBps: number, upBps: number) => void;
     // Drop the macOS tray icon so only the readout shows. macOS only, so optional.
     hideTrayIcon?: () => Promise<boolean>;

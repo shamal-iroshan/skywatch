@@ -109,6 +109,34 @@ function useHideTrayIcon(): [boolean, (hidden: boolean) => void] | null {
   return [hidden, toggle];
 }
 
+/** Seed-then-follow for the Windows floating throughput widget. Null elsewhere,
+ *  where the preload omits it. */
+function useThroughputWidget(): [boolean, (on: boolean) => void] | null {
+  const host = window.skywatch;
+  const bridged = typeof host?.setThroughputWidget === "function" ? host : null;
+  const [on, setOn] = useState(false);
+
+  useEffect(() => {
+    if (!bridged) return;
+    let active = true;
+    void bridged.throughputWidget?.().then((value) => {
+      if (active) setOn(value);
+    });
+    const unsubscribe = bridged.onThroughputWidget?.((value) => setOn(value));
+    return () => {
+      active = false;
+      unsubscribe?.();
+    };
+  }, [bridged]);
+
+  if (!bridged) return null;
+  const toggle = (next: boolean) => {
+    setOn(next);
+    void bridged.setThroughputWidget?.(next).then(setOn);
+  };
+  return [on, toggle];
+}
+
 type TrayIconStyle = "template" | "outline" | "original";
 
 /** Seed-then-follow for the macOS menu-bar icon style. Null off macOS. */
@@ -382,10 +410,16 @@ export function AppSettingsTab({ clients }: { clients: WifiClientJson[] }) {
   const menuBar = useMenuBarThroughput();
   const hideTrayIcon = useHideTrayIcon();
   const trayStyle = useTrayIconStyle();
-  // The readout lives in the menu bar on macOS and the taskbar on Windows; name
-  // whichever this host is. Only reached when the bridge is present, i.e. desktop.
+  const throughputWidget = useThroughputWidget();
+  // The readout lives in the menu bar on macOS, the taskbar's tray on Windows and
+  // the system tray on Linux; name whichever this host is.
+  const platform = window.skywatch?.platform;
   const surface =
-    window.skywatch?.platform === "win32" ? t("settings.taskbar") : t("settings.menuBar");
+    platform === "darwin"
+      ? t("settings.menuBar")
+      : platform === "win32"
+        ? t("settings.taskbar")
+        : t("settings.systemTray");
 
   return (
     <>
@@ -402,6 +436,12 @@ export function AppSettingsTab({ clients }: { clients: WifiClientJson[] }) {
           caption={t("settings.throughputInDesc", { surface })}
         >
           <Switch checked={menuBar[0]} onCheckedChange={menuBar[1]} />
+        </SettingRow>
+      )}
+
+      {throughputWidget && (
+        <SettingRow title={t("settings.floatingWidget")} caption={t("settings.floatingWidgetDesc")}>
+          <Switch checked={throughputWidget[0]} onCheckedChange={throughputWidget[1]} />
         </SettingRow>
       )}
 

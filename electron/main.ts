@@ -49,6 +49,7 @@ import {
   MENUBAR_THROUGHPUT_CHANNEL,
   HIDE_TRAY_ICON_CHANNEL,
   TRAY_ICON_STYLE_CHANNEL,
+  THROUGHPUT_WIDGET_CHANNEL,
 } from "./ipc";
 import { formatMenuBarRate, formatSpacedRate } from "./menuBarThroughput";
 import { loginItemEnabled, openedAtLogin, setLoginItem } from "./loginItem";
@@ -57,6 +58,7 @@ import {
   paintThroughputWidget,
   hideThroughputWidget,
 } from "./throughputWidget";
+import { compactMbps, renderReadout } from "./trayReadout";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const rendererRoot = join(here, "../dist");
@@ -154,18 +156,23 @@ const NOTIFY_ITEM_ID = "notify-alerts";
 const NOTIFY_REASON_ITEM_ID = "notify-alerts-reason";
 const THROUGHPUT_ITEM_ID = "menubar-throughput";
 const HIDE_ICON_ITEM_ID = "hide-tray-icon";
+const WIDGET_ITEM_ID = "throughput-widget";
 
 // Tray items updated in place after build (rebuilding would drop an open popup).
 let notifyItem: MenuItem | null = null;
 let notifyReasonItem: MenuItem | null = null;
 let throughputItem: MenuItem | null = null;
 let hideIconItem: MenuItem | null = null;
+let widgetItem: MenuItem | null = null;
+// What the Windows/Linux tray icon currently shows: the rates it was drawn for,
+// or null for the app icon. Repainted only when the drawn figures change.
+let trayReadoutKey: string | null = null;
 
-// The live throughput readout: the macOS tray title, or the Windows floating widget
-// (throughputWidget.ts) — one preference, two paint targets, nothing on Linux.
-// Registered in dev too, but the window-closed feed is dark there since its
-// recorder runs only in the packaged app.
-const MENU_BAR_THROUGHPUT_SUPPORTED = process.platform === "darwin" || process.platform === "win32";
+// The live throughput readout, on every platform: the macOS menu-bar title, or on
+// Windows and Linux the rates drawn into the tray icon itself (trayReadout.ts).
+// Windows can also show the floating widget (throughputWidget.ts) as its own
+// opt-in. Registered in dev too, but the window-closed feed is dark there since
+// its recorder runs only in the packaged app.
 const THROUGHPUT_TICK_MS = 1_000;
 // Older than this, the feed is dead and the readout falls back to 0. Kept above
 // RENDERER_REPORT_STALE_MS so a window-close handoff doesn't flash zero.
@@ -310,13 +317,53 @@ function macTrayImage() {
   return image;
 }
 
-function createTray(): void {
-  if (process.platform === "darwin") {
-    tray = new Tray(macTrayImage());
-  } else {
-    const image = nativeImage.createFromPath(iconPath);
-    tray = new Tray(image.isEmpty() ? image : image.resize({ width: 18, height: 18 }));
+/** The Windows/Linux tray image when no readout replaces it: the app icon. */
+function appTrayImage() {
+  const image = nativeImage.createFromPath(iconPath);
+  return image.isEmpty() ? image : image.resize({ width: 18, height: 18 });
+}
+
+/** The ↓/↑ rates drawn as the tray icon. Windows gets a 16px image with a 2x
+ *  representation for high-DPI taskbars; Linux panels scale whatever they are
+ *  given, so they get the 32px drawing. */
+function readoutTrayImage(downBps: number, upBps: number) {
+  const large = renderReadout(downBps, upBps, 2);
+  if (process.platform === "linux") {
+    return nativeImage.createFromBitmap(large.buffer, { width: large.width, height: large.height });
   }
+  const small = renderReadout(downBps, upBps, 1);
+  const image = nativeImage.createFromBitmap(small.buffer, {
+    width: small.width,
+    height: small.height,
+    scaleFactor: 1,
+  });
+  image.addRepresentation({
+    scaleFactor: 2,
+    buffer: nativeImage
+      .createFromBitmap(large.buffer, { width: large.width, height: large.height })
+      .toPNG(),
+  });
+  return image;
+}
+
+/** Windows/Linux: show the readout as the tray icon, or put the app icon back
+ *  (rates null). setImage only runs when the drawn figures change. */
+function paintTrayReadout(rates: { downBps: number; upBps: number } | null): void {
+  if (tray === null) return;
+  const key = rates ? `${compactMbps(rates.downBps)}/${compactMbps(rates.upBps)}` : null;
+  if (key === trayReadoutKey) return;
+  trayReadoutKey = key;
+  tray.setImage(rates ? readoutTrayImage(rates.downBps, rates.upBps) : appTrayImage());
+}
+
+/** Whether anything is showing the live rates, so the feed has to keep running. */
+function throughputReadoutWanted(): boolean {
+  const prefs = preferences();
+  return prefs.menuBarThroughput || (process.platform === "win32" && prefs.throughputWidget);
+}
+
+function createTray(): void {
+  tray = new Tray(process.platform === "darwin" ? macTrayImage() : appTrayImage());
   tray.setToolTip("Skywatch");
   let menu = buildTrayMenu();
   // The labels are translated text, so the menu is rebuilt when the window
@@ -360,19 +407,27 @@ function buildTrayMenu(): Menu {
       enabled: false,
       visible: false,
     },
-    // macOS and Windows only: the surface it drives (tray title / floating widget)
-    // has no equivalent on Linux. The label names that surface per platform.
-    ...(MENU_BAR_THROUGHPUT_SUPPORTED
+    // The label names the surface the readout lands on per platform.
+    {
+      id: THROUGHPUT_ITEM_ID,
+      label:
+        process.platform === "darwin"
+          ? t("desktop.showThroughputMenuBar")
+          : process.platform === "win32"
+            ? t("desktop.showThroughputTaskbar")
+            : t("desktop.showThroughputTray"),
+      type: "checkbox" as const,
+      checked: preferences().menuBarThroughput,
+      click: (item: MenuItem) => setPreference("menuBarThroughput", item.checked),
+    },
+    ...(process.platform === "win32"
       ? [
           {
-            id: THROUGHPUT_ITEM_ID,
-            label:
-              process.platform === "darwin"
-                ? t("desktop.showThroughputMenuBar")
-                : t("desktop.showThroughputTaskbar"),
+            id: WIDGET_ITEM_ID,
+            label: t("desktop.floatingWidget"),
             type: "checkbox" as const,
-            checked: preferences().menuBarThroughput,
-            click: (item: MenuItem) => setPreference("menuBarThroughput", item.checked),
+            checked: preferences().throughputWidget,
+            click: (item: MenuItem) => setPreference("throughputWidget", item.checked),
           },
         ]
       : []),
@@ -405,6 +460,7 @@ function buildTrayMenu(): Menu {
   notifyReasonItem = menu.getMenuItemById(NOTIFY_REASON_ITEM_ID);
   throughputItem = menu.getMenuItemById(THROUGHPUT_ITEM_ID);
   hideIconItem = menu.getMenuItemById(HIDE_ICON_ITEM_ID);
+  widgetItem = menu.getMenuItemById(WIDGET_ITEM_ID);
   applyMenuBarThroughput();
   updateThroughputWatchdog();
   return menu;
@@ -427,32 +483,48 @@ function applyTrayIcon(): void {
   tray.setImage(hidden ? nativeImage.createEmpty() : macTrayImage());
 }
 
-/** Paint the readout from the latest throughput, or clear it when off. A stale
- *  sample (dish unreachable) reads as 0, not a frozen value. macOS writes the tray
- *  title; Windows drives the floating widget. */
+/** Paint every readout from the latest throughput, or clear the ones that are off.
+ *  A stale sample (dish unreachable) reads as 0, not a frozen value. macOS writes
+ *  the tray title; Windows and Linux draw the rates into the tray icon; Windows
+ *  can also drive the floating widget. The tooltip carries the full units. */
 function applyMenuBarThroughput(): void {
-  if (!MENU_BAR_THROUGHPUT_SUPPORTED || tray === null) return;
-  const on = preferences().menuBarThroughput;
-  if (throughputItem !== null) throughputItem.checked = on;
-  if (hideIconItem !== null) hideIconItem.visible = on;
+  if (tray === null) return;
+  const prefs = preferences();
+  const trayOn = prefs.menuBarThroughput;
+  const widgetOn = process.platform === "win32" && prefs.throughputWidget;
+  if (throughputItem !== null) throughputItem.checked = trayOn;
+  if (widgetItem !== null) widgetItem.checked = prefs.throughputWidget;
+  if (hideIconItem !== null) hideIconItem.visible = trayOn;
   applyTrayIcon();
-  if (!on) {
-    if (process.platform === "darwin") tray.setTitle("");
-    else hideThroughputWidget();
-    return;
-  }
+
   const sample = latestThroughput;
   const fresh = sample !== null && Date.now() - sample.atMs < THROUGHPUT_STALE_MS;
   const downBps = fresh ? sample.downBps : 0;
   const upBps = fresh ? sample.upBps : 0;
+
   if (process.platform === "darwin") {
-    tray.setTitle(throughputTitle(downBps, upBps, !preferences().hideTrayIcon), {
-      fontType: "monospaced",
-    });
+    if (trayOn) {
+      tray.setTitle(throughputTitle(downBps, upBps, !prefs.hideTrayIcon), {
+        fontType: "monospaced",
+      });
+    } else {
+      tray.setTitle("");
+    }
   } else {
-    // The widget has room for the spaced unit; the menu-bar title packs it out.
+    paintTrayReadout(trayOn ? { downBps, upBps } : null);
+  }
+
+  tray.setToolTip(
+    trayOn || widgetOn
+      ? `Skywatch\n↓ ${formatSpacedRate(downBps)}   ↑ ${formatSpacedRate(upBps)}`
+      : "Skywatch",
+  );
+
+  if (widgetOn) {
     showThroughputWidget();
     paintThroughputWidget(formatSpacedRate(downBps), formatSpacedRate(upBps));
+  } else if (process.platform === "win32") {
+    hideThroughputWidget();
   }
 }
 
@@ -467,7 +539,7 @@ function throughputTick(): void {
 
 /** Run the watchdog only while the readout is on; switching it off stops the poll too. */
 function updateThroughputWatchdog(): void {
-  const shouldRun = MENU_BAR_THROUGHPUT_SUPPORTED && preferences().menuBarThroughput;
+  const shouldRun = throughputReadoutWanted();
   if (shouldRun && throughputStaleTimer === null) {
     throughputStaleTimer = setInterval(throughputTick, THROUGHPUT_TICK_MS);
   } else if (!shouldRun && throughputStaleTimer !== null) {
@@ -481,7 +553,6 @@ function updateThroughputWatchdog(): void {
  *  reporting its own fresher feed. The staleness guard drops a straggler that lands as
  *  a window comes back. A no-op until the collector runs (packaged app). */
 function startMenuBarThroughput(): void {
-  if (!MENU_BAR_THROUGHPUT_SUPPORTED) return;
   onThroughput((sample) => {
     if (Date.now() - lastRendererReportMs < RENDERER_REPORT_STALE_MS) return;
     latestThroughput = sample;
@@ -680,16 +751,21 @@ function registerNotificationHandler(): void {
   onPreferencesChanged(publishNotificationState);
 }
 
-/** The window's control over the throughput readout. macOS and Windows only:
- *  elsewhere these aren't registered and the preload omits them, so the settings
- *  toggle is absent, not dead. */
+/** The window's control over the throughput readout, on every platform, plus the
+ *  Windows-only floating widget (absent elsewhere, so its settings row is too). */
 function registerMenuBarThroughputHandler(): void {
-  if (!MENU_BAR_THROUGHPUT_SUPPORTED) return;
   ipcMain.handle("get-menubar-throughput", () => preferences().menuBarThroughput);
   ipcMain.handle("set-menubar-throughput", (_event, on: boolean) => {
     setPreference("menuBarThroughput", on === true);
     return preferences().menuBarThroughput;
   });
+  if (process.platform === "win32") {
+    ipcMain.handle("get-throughput-widget", () => preferences().throughputWidget);
+    ipcMain.handle("set-throughput-widget", (_event, on: boolean) => {
+      setPreference("throughputWidget", on === true);
+      return preferences().throughputWidget;
+    });
+  }
   if (process.platform === "darwin") {
     ipcMain.handle("get-hide-tray-icon", () => preferences().hideTrayIcon);
     ipcMain.handle("set-hide-tray-icon", (_event, hidden: boolean) => {
@@ -709,7 +785,7 @@ function registerMenuBarThroughputHandler(): void {
   // The timestamp marks the renderer as reporting, so the recorder's poll defers.
   ipcMain.on("report-throughput", (_event, downBps: number, upBps: number) => {
     lastRendererReportMs = Date.now();
-    if (!preferences().menuBarThroughput) return;
+    if (!throughputReadoutWanted()) return;
     latestThroughput = { downBps, upBps, atMs: lastRendererReportMs };
     applyMenuBarThroughput();
   });
@@ -722,6 +798,7 @@ function registerMenuBarThroughputHandler(): void {
     if (hideIconItem !== null) hideIconItem.checked = prefs.hideTrayIcon;
     mainWindow?.webContents.send(HIDE_TRAY_ICON_CHANNEL, prefs.hideTrayIcon);
     mainWindow?.webContents.send(TRAY_ICON_STYLE_CHANNEL, prefs.trayIconStyle);
+    mainWindow?.webContents.send(THROUGHPUT_WIDGET_CHANNEL, prefs.throughputWidget);
   });
 }
 

@@ -14,6 +14,7 @@ import {
   MENUBAR_THROUGHPUT_CHANNEL,
   HIDE_TRAY_ICON_CHANNEL,
   TRAY_ICON_STYLE_CHANNEL,
+  THROUGHPUT_WIDGET_CHANNEL,
 } from "./ipc";
 
 contextBridge.exposeInMainWorld("skywatch", {
@@ -90,27 +91,36 @@ contextBridge.exposeInMainWorld("skywatch", {
       ipcRenderer.off(NOTIFICATION_STATE_CHANNEL, handler);
     };
   },
-  // The live throughput readout — the macOS menu-bar tray title or the Windows
-  // floating widget — so these are exposed on those two platforms only. The renderer
-  // keys the settings toggle off their presence: absent here, absent from the UI,
-  // with no platform check of its own. Owned by main because main owns the tray and
-  // the widget the readout rides on.
-  ...(process.platform === "darwin" || process.platform === "win32"
+  // The live throughput readout — the macOS menu-bar title, or the rates drawn into
+  // the tray icon on Windows and Linux. Owned by main because main owns the tray
+  // the readout rides on.
+  menuBarThroughput: (): Promise<boolean> => ipcRenderer.invoke("get-menubar-throughput"),
+  setMenuBarThroughput: (on: boolean): Promise<boolean> =>
+    ipcRenderer.invoke("set-menubar-throughput", on),
+  // The window's live dish throughput, forwarded to the readout so it shows
+  // the same number the dashboard does. Fire-and-forget: it fires once a
+  // second and the readout is cosmetic, so nothing waits on it.
+  reportThroughput: (downBps: number, upBps: number): void => {
+    ipcRenderer.send("report-throughput", downBps, upBps);
+  },
+  onMenuBarThroughput: (listener: (on: boolean) => void): (() => void) => {
+    const handler = (_event: unknown, on: boolean): void => listener(on);
+    ipcRenderer.on(MENUBAR_THROUGHPUT_CHANNEL, handler);
+    return () => {
+      ipcRenderer.off(MENUBAR_THROUGHPUT_CHANNEL, handler);
+    };
+  },
+  // Windows only: the floating ↓/↑ widget, a separate opt-in from the tray readout.
+  ...(process.platform === "win32"
     ? {
-        menuBarThroughput: (): Promise<boolean> => ipcRenderer.invoke("get-menubar-throughput"),
-        setMenuBarThroughput: (on: boolean): Promise<boolean> =>
-          ipcRenderer.invoke("set-menubar-throughput", on),
-        // The window's live dish throughput, forwarded to the readout so it shows
-        // the same number the dashboard does. Fire-and-forget: it fires once a
-        // second and the readout is cosmetic, so nothing waits on it.
-        reportThroughput: (downBps: number, upBps: number): void => {
-          ipcRenderer.send("report-throughput", downBps, upBps);
-        },
-        onMenuBarThroughput: (listener: (on: boolean) => void): (() => void) => {
+        throughputWidget: (): Promise<boolean> => ipcRenderer.invoke("get-throughput-widget"),
+        setThroughputWidget: (on: boolean): Promise<boolean> =>
+          ipcRenderer.invoke("set-throughput-widget", on),
+        onThroughputWidget: (listener: (on: boolean) => void): (() => void) => {
           const handler = (_event: unknown, on: boolean): void => listener(on);
-          ipcRenderer.on(MENUBAR_THROUGHPUT_CHANNEL, handler);
+          ipcRenderer.on(THROUGHPUT_WIDGET_CHANNEL, handler);
           return () => {
-            ipcRenderer.off(MENUBAR_THROUGHPUT_CHANNEL, handler);
+            ipcRenderer.off(THROUGHPUT_WIDGET_CHANNEL, handler);
           };
         },
       }

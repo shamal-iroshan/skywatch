@@ -37,14 +37,25 @@ export interface Preferences {
 
   /**
    * Whether the live ↓/↑ throughput readout is shown — in the macOS menu bar
-   * beside the tray icon, or on the Windows taskbar. One preference, whichever
-   * surface the host has. A desktop-only display choice with no history anywhere
-   * else, so unlike `notifications` it is a plain boolean: nothing turns on telling
-   * a default apart from a choice, and there is no older store to migrate a value
-   * from. (The stored key keeps this name even though the readout isn't menu-bar
-   * only — renaming it would orphan the value in existing settings files.)
+   * beside the tray icon, or drawn into the tray icon on Windows and Linux. One
+   * preference, whichever surface the host has. A desktop-only display choice
+   * with no history anywhere else, so unlike `notifications` it is a plain
+   * boolean. (The stored key keeps this name even though the readout isn't
+   * menu-bar only — renaming it would orphan the value in existing settings files.)
    */
   menuBarThroughput: boolean;
+
+  /** Windows only: the floating, draggable ↓/↑ widget, separate from the tray
+   *  readout. Off unless chosen. */
+  throughputWidget: boolean;
+
+  /**
+   * Set once the tray readout rules below have been applied to this file. Before
+   * it, Windows and Linux defaulted the readout off (Windows showed it only as the
+   * floating widget); the first launch after the change turns the readout on and
+   * carries a Windows "on" over to `throughputWidget`.
+   */
+  trayReadoutMigrated: boolean;
 
   /** Drop the macOS tray icon, leaving only the throughput readout. Honoured
    *  only while `menuBarThroughput` is on. */
@@ -87,7 +98,9 @@ export interface Preferences {
 
 const DEFAULTS: Preferences = {
   notifications: null,
-  menuBarThroughput: process.platform === "darwin",
+  menuBarThroughput: true,
+  throughputWidget: false,
+  trayReadoutMigrated: true,
   hideTrayIcon: false,
   trayIconStyle: "original",
   windowBounds: null,
@@ -133,13 +146,23 @@ export function preferences(): Preferences {
     // Merged over the defaults so a file written by an older build — or one
     // hand-edited into nonsense — cannot leave a field undefined. Only a real
     // boolean counts as a choice; anything else stays unknown.
+    // A file from before the tray readout existed: Windows/Linux stored "off" by
+    // default, so the readout is switched on once, and a Windows "on" (which meant
+    // the floating widget) is kept as the widget.
+    const legacy = parsed.trayReadoutMigrated !== true && process.platform !== "darwin";
     cached = {
       ...DEFAULTS,
       notifications: typeof parsed.notifications === "boolean" ? parsed.notifications : null,
-      menuBarThroughput:
-        typeof parsed.menuBarThroughput === "boolean"
+      menuBarThroughput: legacy
+        ? true
+        : typeof parsed.menuBarThroughput === "boolean"
           ? parsed.menuBarThroughput
           : DEFAULTS.menuBarThroughput,
+      throughputWidget:
+        typeof parsed.throughputWidget === "boolean"
+          ? parsed.throughputWidget
+          : legacy && process.platform === "win32" && parsed.menuBarThroughput === true,
+      trayReadoutMigrated: true,
       hideTrayIcon: typeof parsed.hideTrayIcon === "boolean" ? parsed.hideTrayIcon : false,
       trayIconStyle:
         parsed.trayIconStyle === "template" || parsed.trayIconStyle === "outline"

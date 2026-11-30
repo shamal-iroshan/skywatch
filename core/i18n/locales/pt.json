@@ -883,7 +883,10 @@
     "network": "Rede",
     "bypass": "Bypass",
     "about": "Sobre",
-    "aboutDesc": "Skywatch {{version}}"
+    "aboutDesc": "Skywatch {{version}}",
+    "systemTray": "bandeja do sistema",
+    "floatingWidget": "Widget flutuante de taxa",
+    "floatingWidgetDesc": "Uma pequena pílula ↓/↑ que você pode arrastar para qualquer lugar da tela"
   },
   "metrics": {
     "download": "Download",
@@ -1380,7 +1383,9 @@
     "quit": "Sair do Skywatch",
     "notificationsUndeliverable": "O macOS não está entregando as notificações — permita o Skywatch em Ajustes do Sistema ▸ Notificações.",
     "notificationsDevRun": "As notificações nativas precisam do aplicativo Skywatch instalado; uma execução de desenvolvimento não consegue exibi-las.",
-    "signInTitle": "Entrar na Starlink"
+    "signInTitle": "Entrar na Starlink",
+    "showThroughputTray": "Mostrar taxa na bandeja do sistema",
+    "floatingWidget": "Widget flutuante de taxa"
   },
   "support": {
     "title": "Apoie o Skywatch",

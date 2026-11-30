@@ -101,6 +101,23 @@ Minimal, flat, bordered surfaces. No blur, glass or heavy shadows.
 Never call or poll the router's `get_ping` (field 1009), and don't add new router polls.
 The router has rebooted under polling load. Reuse the existing status feed.
 
+## Header status and tray throughput
+
+- Weather: the dish alert `lowerSignalThanPredicted` ("Weather interference") also shows
+  as an amber badge beside the connection status (`dashboard/WeatherStatus.tsx`, lookup in
+  `dashboard/weatherAlert.ts`; add keys to `WEATHER_ALERT_KEYS` to widen it). Warnings use
+  the `--status-warn` amber token, not the teal accent.
+- Throughput readout (pref `menuBarThroughput`, on by default everywhere): macOS prints it
+  beside the menu-bar icon via `Tray.setTitle` (macOS-only API). Windows and Linux draw it
+  **into the tray icon** with a 3×5 pixel font (`electron/trayReadout.ts`): blue "v" row =
+  download, orange "^" row = upload, in Mb/s; the tooltip shows full units. Windows gets a
+  16px image plus a 2x representation; Linux a 32px image. Repaints only when the figures
+  change.
+- Windows also keeps the old floating pill (`throughputWidget.ts`) as a separate opt-in pref
+  `throughputWidget`. `trayReadoutMigrated` turned the readout on once for older
+  Windows/Linux settings files.
+- Windows hides new tray icons in the overflow (^) by default; users must pin it.
+
 ## Icons
 
 - Source of truth: `build/icon.svg` (open ring + dot on a `#111111` rounded square).

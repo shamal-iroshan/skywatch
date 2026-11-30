@@ -877,7 +877,10 @@
     "network": "Network",
     "bypass": "Bypass",
     "about": "About",
-    "aboutDesc": "Skywatch {{version}}"
+    "aboutDesc": "Skywatch {{version}}",
+    "systemTray": "system tray",
+    "floatingWidget": "Floating speed widget",
+    "floatingWidgetDesc": "A small ↓/↑ pill you can drag anywhere on screen"
   },
   "metrics": {
     "download": "Download",
@@ -1367,7 +1370,9 @@
     "quit": "Quit Skywatch",
     "notificationsUndeliverable": "macOS isn’t delivering notifications — allow Skywatch under System Settings ▸ Notifications.",
     "notificationsDevRun": "Native notifications need the installed Skywatch app; a dev run can’t post them.",
-    "signInTitle": "Sign in to Starlink"
+    "signInTitle": "Sign in to Starlink",
+    "showThroughputTray": "Show Throughput in System Tray",
+    "floatingWidget": "Floating Speed Widget"
   },
   "support": {
     "title": "Support Skywatch",

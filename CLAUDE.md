@@ -110,8 +110,9 @@ The router has rebooted under polling load. Reuse the existing status feed.
   the `--status-warn` amber token, not the teal accent.
 - Throughput readout (pref `menuBarThroughput`, on by default everywhere): macOS prints it
   beside the menu-bar icon via `Tray.setTitle` (macOS-only API). Windows and Linux draw it
-  **into the tray icon** with a 3×5 pixel font (`electron/trayReadout.ts`): blue "v" row =
-  download, orange "^" row = upload, in Mb/s; the tooltip shows full units. Windows gets a
+  **into the tray icon** with a 4×7 pixel font (`electron/trayReadout.ts`): blue top row =
+  download, orange bottom row = upload, right-aligned, in Mb/s; no arrows (they made the
+  text too small to read at GNOME's 16–22 px); the tooltip shows "↓ … ↑ …" with units. Windows gets a
   16px image plus a 2x representation; Linux a 32px image. Repaints only when the figures
   change.
 - Windows also keeps the old floating pill (`throughputWidget.ts`) as a separate opt-in pref

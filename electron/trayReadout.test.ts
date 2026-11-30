@@ -22,9 +22,9 @@ describe("compactMbps", () => {
     expect(compactMbps(-5)).toBe("0.0");
   });
 
-  test("every value fits beside the arrow in a 16px icon", () => {
-    for (const bps of [0, 4.2e6, 9.94e6, 10e6, 99e6, 420e6, 999e6, 1.2e9, 9.4e9]) {
-      expect(4 + textWidth(compactMbps(bps))).toBeLessThanOrEqual(READOUT_SIZE);
+  test("every value fits the 16px icon", () => {
+    for (const bps of [0, 4.2e6, 9.94e6, 10e6, 99e6, 420e6, 888e6, 999e6, 1.2e9, 9.4e9]) {
+      expect(textWidth(compactMbps(bps))).toBeLessThanOrEqual(READOUT_SIZE);
     }
   });
 });
@@ -51,12 +51,15 @@ describe("renderReadout", () => {
     expect(a.equals(b)).toBe(false);
   });
 
-  test("download is drawn blue and upload orange", () => {
+  test("download is drawn blue on top and upload orange below, right-aligned", () => {
     const { buffer } = renderReadout(0, 0, 1);
-    // Left arm of the ↓ chevron (x=0, y=3) and tip of the ↑ chevron (x=1, y=10).
     const at = (x: number, y: number) =>
       Array.from(buffer.subarray((y * 16 + x) * 4, (y * 16 + x) * 4 + 4));
-    expect(at(0, 3)).toEqual([0xe9, 0xa5, 0x0e, 0xff]);
-    expect(at(1, 10)).toEqual([0x16, 0x73, 0xf9, 0xff]);
+    // "0.0" is 11px wide, so it starts at x=5; its first "0" has a lit pixel at
+    // (6, row top) — the top of the round.
+    expect(at(6, 0)).toEqual([0xe9, 0xa5, 0x0e, 0xff]);
+    expect(at(6, 9)).toEqual([0x16, 0x73, 0xf9, 0xff]);
+    // Nothing left of the text.
+    expect(at(4, 0)[3]).toBe(0);
   });
 });

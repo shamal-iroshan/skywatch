@@ -1,42 +1,40 @@
 // The Windows and Linux throughput readout, drawn into the tray icon itself.
 //
 // macOS can print text beside a menu-bar icon (Tray.setTitle); Windows and Linux
-// can't, and their tray slots are square. So the readout becomes the icon: two
-// rows in a tiny pixel font, ↓ download over ↑ upload, in megabits per second.
-// The unit lives in the tooltip; the icon has room for numbers only.
+// can't, and their tray slots are square — and small (GNOME draws them at about
+// 16–22 px). So the readout becomes the icon: two rows of digits in a 4×7 pixel
+// font that fills the icon's height, download in blue on top and upload in
+// orange below, in megabits per second. Colour and position say which is which
+// (the same blue/orange as the dashboard); there is no room for arrows at a
+// readable size. The tooltip carries "↓ … ↑ …" with units.
 //
 // Pure: it returns raw BGRA bitmaps (the order nativeImage.createFromBitmap
 // expects) and pulls in no Electron, so it can be tested on its own.
 
-/** A pixel glyph five rows tall (3 wide, the dot 1), one string per row, "#" lit. */
+/** A pixel glyph seven rows tall (4 wide, the dot 1), one string per row, "#" lit. */
 type Glyph = readonly string[];
 
 const GLYPHS: Record<string, Glyph> = {
-  "0": ["###", "#.#", "#.#", "#.#", "###"],
-  "1": [".#.", "##.", ".#.", ".#.", "###"],
-  "2": ["###", "..#", "###", "#..", "###"],
-  "3": ["###", "..#", "###", "..#", "###"],
-  "4": ["#.#", "#.#", "###", "..#", "..#"],
-  "5": ["###", "#..", "###", "..#", "###"],
-  "6": ["###", "#..", "###", "#.#", "###"],
-  "7": ["###", "..#", "..#", "..#", "..#"],
-  "8": ["###", "#.#", "###", "#.#", "###"],
-  "9": ["###", "#.#", "###", "..#", "###"],
-  G: ["###", "#..", "#.#", "#.#", "###"],
-  ".": [".", ".", ".", ".", "#"],
-  // Chevrons, not drawn arrows: at 3px wide a stem-and-head arrow reads as a
-  // plus sign, while "v" and "^" still say down and up at actual size.
-  "↓": ["...", "#.#", ".#.", "...", "..."],
-  "↑": ["...", ".#.", "#.#", "...", "..."],
+  "0": [".##.", "#..#", "#..#", "#..#", "#..#", "#..#", ".##."],
+  "1": ["..#.", ".##.", "..#.", "..#.", "..#.", "..#.", ".###"],
+  "2": [".##.", "#..#", "...#", "..#.", ".#..", "#...", "####"],
+  "3": ["###.", "...#", "...#", ".##.", "...#", "...#", "###."],
+  "4": ["#..#", "#..#", "#..#", "####", "...#", "...#", "...#"],
+  "5": ["####", "#...", "###.", "...#", "...#", "#..#", ".##."],
+  "6": [".##.", "#...", "#...", "###.", "#..#", "#..#", ".##."],
+  "7": ["####", "...#", "..#.", "..#.", ".#..", ".#..", ".#.."],
+  "8": [".##.", "#..#", "#..#", ".##.", "#..#", "#..#", ".##."],
+  "9": [".##.", "#..#", "#..#", ".###", "...#", "...#", ".##."],
+  G: [".##.", "#...", "#...", "#.##", "#..#", "#..#", ".###"],
+  ".": [".", ".", ".", ".", ".", ".", "#"],
 };
 
 /** Logical icon size; the bitmap is this times the scale factor. */
 export const READOUT_SIZE = 16;
-const GLYPH_HEIGHT = 5;
+const GLYPH_HEIGHT = 7;
 const LETTER_SPACING = 1;
-// Rows sit at y=2 and y=9 of 16, leaving a pixel of margin top and bottom.
-const ROW_TOPS = [2, 9] as const;
-const TEXT_LEFT = 4; // after the 3px arrow and a 1px gap
+// Two 7px rows with a 2px gap fill the 16px icon top to bottom.
+const ROW_TOPS = [0, 9] as const;
 
 // Mid-tone blue and orange: readable on both a dark and a light taskbar. Same hues
 // as the app's download/upload series.
@@ -95,17 +93,16 @@ function paintGlyph(
   }
 }
 
+/** One row of digits, right-aligned so the figures line up as they change. */
 function paintRow(
   pixels: Uint8Array,
   size: number,
   scale: number,
-  arrow: "↓" | "↑",
   value: string,
   top: number,
   rgb: readonly [number, number, number],
 ): void {
-  paintGlyph(pixels, size, scale, GLYPHS[arrow], 0, top, rgb);
-  let left = TEXT_LEFT;
+  let left = READOUT_SIZE - textWidth(value);
   for (const char of value) {
     const glyph = GLYPHS[char];
     if (!glyph) continue;
@@ -125,7 +122,7 @@ export function renderReadout(
 ): { buffer: Buffer; width: number; height: number } {
   const size = READOUT_SIZE * scale;
   const pixels = new Uint8Array(size * size * 4);
-  paintRow(pixels, size, scale, "↓", compactMbps(downBps), ROW_TOPS[0], DOWN_RGB);
-  paintRow(pixels, size, scale, "↑", compactMbps(upBps), ROW_TOPS[1], UP_RGB);
+  paintRow(pixels, size, scale, compactMbps(downBps), ROW_TOPS[0], DOWN_RGB);
+  paintRow(pixels, size, scale, compactMbps(upBps), ROW_TOPS[1], UP_RGB);
   return { buffer: Buffer.from(pixels), width: size, height: size };
 }

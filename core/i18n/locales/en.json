@@ -752,6 +752,21 @@
     "openTerminalView": "Open full terminal view",
     "starlinkAccount": "Starlink account"
   },
+  "today": {
+    "title": "Today",
+    "sinceMidnight": "since midnight",
+    "dataUsed": "Data used",
+    "dataSplit": "↓ {{down}} · ↑ {{up}}",
+    "outages": "Outages",
+    "longest": "longest {{duration}}",
+    "noOutages": "none today",
+    "downtime": "Downtime",
+    "none": "None",
+    "online": "{{percent}}% online",
+    "energy": "Energy",
+    "averageDraw": "≈ {{watts}} W average",
+    "recorderOff": "recorder not running"
+  },
   "status": {
     "connecting": "Connecting…",
     "dishUnreachable": "Dish unreachable",

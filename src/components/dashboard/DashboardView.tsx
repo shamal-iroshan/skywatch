@@ -13,6 +13,7 @@ import { TelemetryChart } from "../shared/TelemetryChart";
 import { ObstructionCard } from "../obstruction/ObstructionCard";
 import { OutageLog } from "../alerts/OutageLog";
 import { SearchingHero } from "./SearchingHero";
+import { TodayCard } from "./TodayCard";
 import { DishTerminalCard } from "./DishTerminalCard";
 import { SegmentedControl } from "../ui/segmented-control";
 import { SectionCard } from "../ui/section-card";
@@ -67,6 +68,8 @@ interface DashboardViewProps {
   onExpandTerminal: () => void;
   /** Opens the network panel on one device, from an event that names it. */
   onOpenDevice: (entryKey: string) => void;
+  /** Opens the data usage panel, from the Today card's data figure. */
+  onOpenDataUsage?: () => void;
 }
 
 export function DashboardView({
@@ -92,6 +95,7 @@ export function DashboardView({
   onOpenSatelliteView,
   onExpandTerminal,
   onOpenDevice,
+  onOpenDataUsage,
 }: DashboardViewProps) {
   const { t } = useTranslation();
   const [openDetailId, setOpenDetailId] = useState<string | null>(null);
@@ -227,6 +231,7 @@ export function DashboardView({
 
   return (
     <main className='mx-auto flex max-w-[1400px] flex-col gap-4 px-6 pt-5 pb-16 animate-[rise_300ms_ease_both]'>
+      <TodayCard outageEvents={outageEvents} reports={reports} onOpenDataUsage={onOpenDataUsage} />
       <section className='grid grid-cols-12 gap-4 max-[1080px]:flex max-[1080px]:flex-col'>
         {/* Left column: the live figures and the sky */}
         <div className='col-span-4 flex min-w-0 flex-col gap-4'>

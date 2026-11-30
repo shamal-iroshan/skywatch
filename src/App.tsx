@@ -187,6 +187,7 @@ export default function App() {
                 onOpenSatelliteView={openSkyView}
                 onExpandTerminal={() => setOpenPanel("terminal")}
                 onOpenDevice={openNetworkDevice}
+                onOpenDataUsage={() => openNav("datausage")}
               />
             </div>
           </motion.div>

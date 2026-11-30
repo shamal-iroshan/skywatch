@@ -42,6 +42,14 @@ Two features reach outside your network, and neither sends your Starlink data:
   request to GitHub involves. You can switch it off in Settings › App ›
   Check for updates.
 
+## Feedback
+
+The Feedback page on the Skywatch website uses a Google Form. What you type
+there, and the app version and operating system the app fills in for you, is
+sent to Google Forms and read only by the developer. Nothing is sent unless you
+press Submit, and an email address is optional, only if you would like a reply.
+Google's own privacy policy covers how Google Forms handles the submission.
+
 ## Changes
 
 If a future feature changes what leaves your machine, this document will be

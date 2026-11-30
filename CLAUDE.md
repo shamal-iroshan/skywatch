@@ -119,6 +119,11 @@ The router has rebooted under polling load. Reuse the existing status feed.
   `throughputWidget`. `trayReadoutMigrated` turned the readout on once for older
   Windows/Linux settings files.
 - Windows hides new tray icons in the overflow (^) by default; users must pin it.
+- Tray menu: macOS/Windows pop it up on right-click (`popUpContextMenu`). Linux
+  (AppIndicator, e.g. Ubuntu) never emits click/right-click, so there the menu is attached
+  with `setContextMenu` (`setTrayMenu`), and `syncLinuxTrayMenu()` must be called after
+  changing any item (tick, label, visibility) or Linux keeps showing the old state.
+  Before 1.0.2 the Linux tray had no menu at all.
 
 ## Update check
 
@@ -132,6 +137,18 @@ The router has rebooted under polling load. Reuse the existing status feed.
   notification per version (`notifiedUpdateVersion`). Prefs: `checkForUpdates` (Settings ›
   App switch), `skippedUpdateVersion`. Mentioned in `PRIVACY.md`.
 - Runs in dev too: lower the version in `package.json` to see the popup.
+
+## Feedback form
+
+- `site/feedback.html` embeds a Google Form (no account needed). Connect it in
+  `site/feedback.js` → `FORM.id` (from the form's share link) and `FORM.entries` (entry IDs
+  of the "App version" / "Operating system" questions from a pre-filled link). With no ID
+  the page shows a "coming soon" note.
+- The app opens it via `openProjectLink("feedback")` (tray "Send Feedback…", Settings ›
+  About); main appends `?version=…&os=macOS|Windows|Linux` via `feedbackUrl` in
+  `core/projectLinks.ts`. The form's OS options must match those names exactly.
+- Keep the form's "Collect email addresses" and "Limit to 1 response" off, or Google asks
+  respondents to sign in.
 
 ## Icons
 

@@ -19,6 +19,7 @@ const TONE_VAR = {
   good: "var(--status-good)",
   critical: "var(--status-critical)",
   warm: "var(--chart-warm)",
+  warn: "var(--status-warn)",
 } as const;
 
 const badgeVariants = cva(

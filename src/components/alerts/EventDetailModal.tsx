@@ -24,9 +24,9 @@ import {
   reportSections,
 } from "./eventDetail";
 
-const KIND_TONE: Record<EventKind, "critical" | "warm" | "neutral"> = {
+const KIND_TONE: Record<EventKind, "critical" | "warn" | "neutral"> = {
   outage: "critical",
-  degraded: "warm",
+  degraded: "warn",
   info: "neutral",
 };
 

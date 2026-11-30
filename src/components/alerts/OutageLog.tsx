@@ -33,7 +33,7 @@ interface Row {
 
 // A busy network logs thousands of events (band switches alone land every few
 // minutes), so only the rows in view are built; the rest are spacer height.
-const ROW_ESTIMATE_PX = 37;
+const ROW_ESTIMATE_PX = 36;
 const LIST_MAX_HEIGHT_PX = 340;
 
 function rowKey(row: Row): string {
@@ -76,7 +76,7 @@ const EventRow = memo(function EventRow({
     <div
       ref={measure}
       data-index={index}
-      className='group relative col-span-4 grid grid-cols-subgrid items-center gap-2.5 border-b border-border px-0.5 py-2 text-[13px] font-medium last:border-b-0'
+      className='group relative col-span-4 grid grid-cols-subgrid items-center gap-2.5 border-b border-border px-0.5 py-[7px] text-[13px] font-medium last:border-b-0'
     >
       <button
         aria-label={`${formatDateTime(event.startMs, timeLocale)} ${meta.label}`}
@@ -102,7 +102,7 @@ const EventRow = memo(function EventRow({
         </TooltipContent>
       </Tooltip>
       <span className='pointer-events-none relative flex min-w-0 items-center gap-2'>
-        <EventKindMark kind={eventDetailKind(event, row.report)} />
+        <EventKindMark kind={eventDetailKind(event, row.report)} cause={event.cause} />
         <span className='overflow-hidden text-ellipsis whitespace-nowrap text-foreground'>
           {meta.label}
         </span>

@@ -464,3 +464,67 @@ section h2 {
     width: 100%;
   }
 }
+
+/* ---------- feedback page ---------- */
+
+.feedback {
+  padding-top: 64px;
+  padding-bottom: 96px;
+  max-width: 760px;
+}
+
+.feedback h1 {
+  max-width: none;
+  font-size: clamp(32px, 5vw, 44px);
+}
+
+.feedback .lede {
+  margin: 14px 0 0;
+}
+
+.feedback-tips {
+  margin: 20px 0 0;
+  padding-left: 18px;
+  color: var(--ink-2);
+  font-size: 14.5px;
+}
+
+.feedback-tips li + li {
+  margin-top: 6px;
+}
+
+.feedback-frame {
+  margin-top: 28px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: #ffffff;
+}
+
+.feedback-frame iframe {
+  display: block;
+  width: 100%;
+  height: 1200px;
+  border: 0;
+}
+
+.feedback-fallback,
+.feedback-pending {
+  margin: 14px 0 0;
+  color: var(--ink-3);
+  font-size: 14px;
+}
+
+.feedback-pending {
+  margin-top: 28px;
+  padding: 16px 20px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink-2);
+}
+
+.feedback a,
+.nav-links a[aria-current="page"] {
+  color: var(--ink);
+}

@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Feedback · Skywatch</title>
+    <meta
+      name="description"
+      content="Report a problem or suggest a feature for Skywatch. No account needed."
+    />
+    <meta name="theme-color" content="#0b0e13" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="nav">
+      <div class="wrap nav-inner">
+        <a class="brand" href="./" aria-label="Skywatch home">
+          <svg class="mark" viewBox="0 0 144 144" fill="none" aria-hidden="true">
+            <path
+              d="M 75.66 30.16 A 42 42 0 1 0 113.84 68.34"
+              stroke="currentColor"
+              stroke-width="12"
+              stroke-linecap="round"
+            />
+            <circle cx="101.7" cy="42.3" r="10" fill="currentColor" />
+          </svg>
+          Skywatch
+        </a>
+        <nav class="nav-links" aria-label="Sections">
+          <a href="./#features">Features</a>
+          <a href="./#download">Download</a>
+          <a href="./#support">Support</a>
+          <a href="feedback.html" aria-current="page">Feedback</a>
+          <a class="nav-gh" href="https://github.com/shamal-iroshan/skywatch">GitHub</a>
+        </nav>
+      </div>
+    </header>
+
+    <main class="feedback wrap">
+      <h1>Feedback</h1>
+      <p class="lede">
+        Found a problem, or have an idea that would make Skywatch better? Tell me here. No account
+        needed.
+      </p>
+      <ul class="feedback-tips">
+        <li>For a problem, say what you expected and what happened instead.</li>
+        <li>
+          Your message is private to me. Leave an email only if you'd like a reply, and please don't
+          include passwords or account details.
+        </li>
+      </ul>
+
+      <div class="feedback-frame" id="feedback-frame" hidden>
+        <iframe id="feedback-form" title="Skywatch feedback form" loading="lazy">Loading…</iframe>
+      </div>
+      <p class="feedback-fallback" id="feedback-fallback" hidden>
+        Form not showing?
+        <a id="feedback-direct" href="#" rel="noopener">Open it in a new tab</a>.
+      </p>
+      <p class="feedback-pending" id="feedback-pending">
+        The feedback form is coming soon. Until then, you can reach me through the
+        <a href="https://github.com/shamal-iroshan/skywatch">project on GitHub</a>.
+      </p>
+    </main>
+
+    <footer class="footer">
+      <div class="wrap footer-inner">
+        <p>
+          <a href="https://github.com/shamal-iroshan/skywatch/blob/main/PRIVACY.md">Privacy</a>
+          ·
+          <a href="https://github.com/shamal-iroshan/skywatch/blob/main/DISCLAIMER.md"
+            >Disclaimer</a
+          >
+          ·
+          <a href="https://github.com/shamal-iroshan/skywatch/blob/main/LICENSE">MIT License</a>
+        </p>
+        <p class="muted">Not affiliated with SpaceX or Starlink.</p>
+      </div>
+    </footer>
+
+    <script src="feedback.js" defer></script>
+  </body>
+</html>

@@ -49,6 +49,7 @@
   --color-series-up: var(--series-up);
   --color-status-good: var(--status-good);
   --color-status-critical: var(--status-critical);
+  --color-status-warn: var(--status-warn);
   --font-sans: var(--font-ui);
   --font-mono: var(--font-mono);
   --radius-lg: 12px;
@@ -92,6 +93,8 @@
 
   --status-good: #34d399;
   --status-critical: #fb7185;
+  /* Amber for warnings: something that can cost the user their connection. */
+  --status-warn: #fbbf24;
 
   /* Obstruction colours */
   --sky-clear: #ffffff;
@@ -133,6 +136,7 @@
 
   --status-good: #059669;
   --status-critical: #e11d48;
+  --status-warn: #b45309;
 
   --sky-clear: #161616;
   --sky-partial: #efa09b;

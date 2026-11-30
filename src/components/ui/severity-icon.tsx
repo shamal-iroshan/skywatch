@@ -11,7 +11,7 @@ export type Severity = "normal" | "warn" | "danger";
 
 const iconColor: Record<Severity, string> = {
   normal: "",
-  warn: "text-(--accent)",
+  warn: "text-status-warn",
   danger: "text-status-critical",
 };
 
@@ -20,7 +20,7 @@ const iconColor: Record<Severity, string> = {
 const dotColor: Record<Severity, string> = {
   normal:
     "border-input text-muted-foreground hover:border-(--accent) hover:text-(--accent) focus-visible:border-(--accent) focus-visible:text-(--accent)",
-  warn: "border-(--accent) text-(--accent) hover:opacity-80 focus-visible:opacity-80",
+  warn: "border-status-warn text-status-warn hover:opacity-80 focus-visible:opacity-80",
   danger: "border-status-critical text-status-critical hover:opacity-80 focus-visible:opacity-80",
 };
 

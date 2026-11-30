@@ -7,7 +7,7 @@ import type { TranslationKey } from "@core/i18n/resources";
 
 export const SEVERITY_COLOR: Record<AlertSeverity, string> = {
   critical: "var(--status-critical)",
-  warning: "var(--chart-warm)",
+  warning: "var(--status-warn)",
   advisory: "var(--ink-muted)",
 };
 

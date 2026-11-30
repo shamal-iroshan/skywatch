@@ -12,6 +12,7 @@ import type { TranslationKey } from "../../i18n";
 import { formatUptime } from "../../lib/format";
 import { AlertsMenu } from "../alerts/AlertsMenu";
 import type { DeviceAlerts } from "../../hooks/useDeviceAlerts";
+import { WeatherStatus } from "./WeatherStatus";
 
 interface TopBarProps {
   connectionState: DishConnectionState;
@@ -78,6 +79,7 @@ export function TopBar({
             <span className={`${statusDot} ${CONNECTION_DOT[connectionState]} `} />
             {t(CONNECTION_LABEL[connectionState])}
           </span>
+          <WeatherStatus alerts={deviceAlerts} className={statusDivider} />
           {status?.deviceInfo?.countryCode && (
             <span className={`${statusItem} ${statusDivider}`}>
               {status.deviceInfo.countryCode}

@@ -1,0 +1,140 @@
+# Skywatch — project notes for Claude
+
+Skywatch is an Electron + React desktop app (macOS, Windows, Linux) that monitors a
+Starlink dish and router over the LAN and records their history locally. No
+backend, no account, no telemetry. Owner: Shamal Iroshan (GitHub `shamal-iroshan`).
+
+- Repo: https://github.com/shamal-iroshan/skywatch (renamed to **lowercase**; use lowercase in every link)
+- Download site (GitHub Pages): https://shamal-iroshan.github.io/skywatch/
+- Donations: https://ko-fi.com/shamaliroshan
+- Local folder is still named `dishylink-home`; that is fine, don't rename it.
+
+## Origin and licence rules (important)
+
+Skywatch began as a copy of **Dishylink** (MIT, © 2026 daveyhert). The owner asked for
+a clean rebrand:
+
+- `LICENSE` must stay **verbatim** (MIT requires the original copyright notice).
+- Do **not** reintroduce "Dishylink", the old author, their donation links, Jobmate,
+  store-review or "what's new" prompts anywhere else. The only allowed mention is the
+  small "Inspired by Dishylink" line in the sidebar support popover
+  (`support.inspiredBy` in the locales).
+- Sanity check (should only hit the five `inspiredBy` locale strings):
+  `grep -rniE "dishylink|daveyhert|jobmate" --exclude-dir={node_modules,release,.git,dist,dist-electron} --exclude={package-lock.json,LICENSE,oui.json,CLAUDE.md} .`
+
+## Layout
+
+- `src/` React dashboard (Tailwind v4, radix-ui, `motion`). Entry `src/App.tsx`.
+- `core/` host-agnostic logic: gRPC-web transport, dish/router clients, telemetry,
+  alert engine, data-meter rules, i18n locales (`core/i18n/locales/{en,de,es,fr,pt}.json`),
+  and `core/projectLinks.ts` (repo + Ko-fi URLs).
+- `collector/` the "historian" recorder (runs inside the app; standalone via `npm run historian`).
+- `electron/` desktop shell: window, tray/menu-bar throughput, notifications, login item,
+  `app://` protocol, keychain-backed Starlink session, preload bridge.
+- `cloud/` optional starlink.com account client. `dev/` Vite dev proxies.
+- `build/` icon sources and rasters. `scripts/` icon + packaging helpers.
+- `site/` the static download page (plain HTML/CSS/JS, no build step).
+- `.github/workflows/release.yml` and `pages.yml` (see Releases / Site below).
+
+## Commands
+
+```
+npm run dev:electron     # desktop app against a Vite dev server (Mac; runs make:icon first)
+npm run dev              # dashboard alone in a browser tab on :5173
+npm run typecheck        # tsc -b
+npm run lint             # eslint . --max-warnings 0
+npm test                 # vitest (browser tests run in real Chromium via Playwright)
+npm run make:icon        # rasterize build/icon.svg (macOS only: sips + iconutil)
+npm run pack:mac | pack:win | pack:linux
+```
+
+Run typecheck, lint and `npx prettier --check .` before committing. Baseline is clean.
+
+Gotcha: only one collector may own `collector/data`. If the owner's `npm run dev:electron`
+is running, a second `vite` fails with `CollectorBusyError`. Don't kill their process;
+reuse their dev server (default port 5173) for screenshots instead.
+
+## Identity and persistence
+
+- `app.setName("Skywatch")` in `electron/main.ts` decides the data folder
+  (`~/Library/Application Support/Skywatch`, `%APPDATA%\Skywatch`, `~/.config/Skywatch`).
+- appId `com.skywatch.app`, productName `Skywatch` (`electron-builder.yml`).
+- Preload bridge is `window.skywatch` (typed in `src/vite-env.d.ts`).
+- localStorage keys use the `skywatch-` prefix (`skywatch-theme` is also read by the
+  inline script in `index.html`; keep them in sync).
+- External links: the renderer calls `openProjectLink("repo" | "donate")`
+  (`src/lib/projectLinks.ts`). Main only opens keys from `core/projectLinks.ts`, never a raw
+  URL. Keep that allowlist pattern if you add links.
+- Version comes from `package.json` via the `__APP_VERSION__` define in `vite.config.ts`.
+
+## UI design system
+
+Minimal, flat, bordered surfaces. No blur, glass or heavy shadows.
+
+- Tokens in `src/index.css`. Dark (default): page `#0b0e13`, surface `#11161d`, hairline
+  `#1f2731`, ink `#e8edf3`, **teal accent `#2dd4bf`**, download series sky blue `#38bdf8`,
+  upload orange `#fb923c`, latency/power charts teal with pink secondary. Light theme
+  mirrors it (page `#f3f5f8`, accent `#0d9488`). Electron `backgroundColor` matches `--page`.
+- System font stack (no Google Fonts). `.pop-panel` is the flat floating-surface class.
+- Cards: `rounded-lg border border-hairline bg-card px-4 py-3.5` (`ui/section-card.tsx`).
+- Navigation: fixed 64px left sidebar `src/components/toolbar/Sidebar.tsx` (tooltips,
+  heart support popover `SupportButton.tsx` above Settings). The old dock/rail was removed.
+- Dashboard (`src/components/dashboard/DashboardView.tsx`): left column = "Live" panel
+  (Download/Upload as large `StatTile size="lg"`, then a 2×2 of `size="sm"` tiles) and the
+  square obstruction dome; right column = throughput chart (fixed 260px), latency + power
+  side by side, events log; dish terminal facts full width at the bottom. The owner wanted
+  this to look clearly different from Dishylink's layout; keep it distinct.
+- Settings → App tab ends with an About row (version, GitHub, Ko-fi).
+
+## Tests that pin visuals (don't break these)
+
+- `src/browser-smoke.test.tsx`: `rounded-xl` must stay **16px** (`--radius-xl`) and
+  `--color-card` must equal `--surface`. Restyle components with `rounded-lg` instead.
+- `OutageLog*.test.tsx` select rows with `.thin-scroll > div`; don't wrap event rows.
+- `TelemetryChart.test.tsx` counts `rect[fill="var(--status-critical)"]` and
+  `rect[fill="var(--ink-muted)"]`; keep those literal fill attributes.
+- `src/i18n/index.test.ts` checks key parity: add or remove a key in **all five** locales.
+- Keep `data-slot` / `data-tone` attributes that tests query.
+
+## Hardware safety (from README)
+
+Never call or poll the router's `get_ping` (field 1009), and don't add new router polls.
+The router has rebooted under polling load. Reuse the existing status feed.
+
+## Icons
+
+- Source of truth: `build/icon.svg` (open ring + dot on a `#111111` rounded square).
+  Same mark in `src/assets/icons/AppLogo.tsx`, `public/favicon.svg`, `site/favicon.svg`,
+  and the tray templates `build/trayTemplate*.svg`.
+- `npm run make:icon` writes `build/icon.icns` (gitignored), `build/icon.png`, tray PNGs and
+  the **Linux icon set `build/icons/16x16…512x512.png`, which is committed** because the
+  Linux CI runner can't run `sips`. Linux needs those sizes: a lone 1024px icon made the
+  start menu show a generic icon (fixed in 1.0.1).
+
+## Releases
+
+- Version in `package.json` (currently 1.0.1). Bump with
+  `npm version X.Y.Z --no-git-tag-version`, commit, then `git tag vX.Y.Z && git push origin main vX.Y.Z`.
+- `release.yml` builds mac/win/linux on tag push and publishes a GitHub release with
+  generated notes. Installers are unsigned (macOS ad-hoc signed for notifications).
+- Pushing a tag publishes publicly; let the owner decide when to tag.
+
+## Site (GitHub Pages)
+
+- `site/` deploys via `pages.yml` on pushes touching `site/**` (Pages source = GitHub Actions).
+- `site/app.js` fetches `/repos/shamal-iroshan/skywatch/releases/latest` in the browser and
+  wires each button to the matching asset, so new releases need no redeploy. Asset name
+  patterns follow electron-builder's `Skywatch-<version>-<arch>.<ext>`.
+- Screenshot is `site/skywatch-dashboard.png`. When taking screenshots, never show the
+  dish device ID (terminal card), country code or uptime.
+- A one-off "No artifacts named github-pages" deploy failure happened once; re-running fixed it.
+
+## Git and working conventions
+
+- The owner prefers **several focused commits** over one big commit (split by area).
+- Pushes authenticate as the GitHub account `shamal-kumarasinghe` (a collaborator on the repo).
+- Remote: `https://github.com/shamal-iroshan/skywatch.git`.
+- Shell is zsh: an unquoted `$files` variable is **not** word-split; use arrays
+  (`F=(a b); git add "${F[@]}"`) or `xargs`.
+- macOS `sips -c` crops from the centre; crop from the top with headless Chromium instead.
+- `release/` holds local build output (gitignored).

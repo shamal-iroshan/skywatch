@@ -177,9 +177,9 @@ The router has rebooted under polling load. Reuse the existing status feed.
 
 ## Releases
 
-- Version in `package.json` (currently 1.0.2). Versioning: new features bump the middle number (1.1.0),
-  fix-only releases the last (1.1.1). 1.0.2 shipped features under a patch number by mistake,
-  so the next release is **1.1.0**. Bump with
+- Version in `package.json` (currently 1.1.0). Versioning: new features bump the middle number (1.2.0),
+  fix-only releases the last (1.1.1). 1.0.2 shipped features under a patch number by mistake;
+  1.1.0 corrected the line. Bump with
   `npm version X.Y.Z --no-git-tag-version`, commit, then `git tag vX.Y.Z && git push origin main vX.Y.Z`.
 - `release.yml` builds mac/win/linux on tag push and publishes a GitHub release with
   generated notes. Installers are unsigned (macOS ad-hoc signed for notifications).

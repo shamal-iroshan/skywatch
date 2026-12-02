@@ -21,9 +21,9 @@ import {
   ringReading,
   splitDuration,
   timeLeft,
-} from "./allowanceTerms";
-import { leadingMeasure, meterTone, NEARING_LIMIT, scheduleDormant } from "./ruleMeasure";
-import { Bar, RuleStats, Section, Stat } from "./ruleReadout";
+} from "./ruleWording";
+import { leadingMeasure, meterTone, NEARING_LIMIT } from "./ruleMeasure";
+import { RuleStats, ScheduleAllowanceSection, ScheduleNowStats, Stat } from "./ruleReadout";
 import { ScheduleWindows } from "./scheduleFields";
 
 /** The rules covering this device other than the one the card leads with, so a
@@ -277,27 +277,7 @@ export function MeterStatus({
 
         {leading === "schedule" ? (
           <div className='grid grid-cols-2 gap-3 border-t border-border/60 pt-4'>
-            <Stat
-              label={
-                scheduleDormant(rule, nowMs)
-                  ? t("rules.resumesInLabel")
-                  : rule.windowBlocked
-                    ? t("rules.opensInLabel")
-                    : t("rules.closesInLabel")
-              }
-              value={rule.windowEndMs ? (timeLeft(rule.windowEndMs, nowMs, t) ?? "—") : "—"}
-            />
-            <Stat
-              label={t("rules.rightNow")}
-              value={
-                scheduleDormant(rule, nowMs)
-                  ? t("rules.notScheduled")
-                  : rule.windowBlocked
-                    ? t("rules.paused")
-                    : t("rules.online")
-              }
-              align='right'
-            />
+            <ScheduleNowStats rule={rule} nowMs={nowMs} alignRight />
           </div>
         ) : (
           <RuleStats>
@@ -326,22 +306,16 @@ export function MeterStatus({
         )}
 
         {leading === "schedule" && capped && (
-          <Section label={t("rules.dataAllowance")}>
-            <div className='flex items-baseline justify-between gap-3'>
-              <span className='text-[15px] font-semibold tabular-nums text-foreground'>
-                {formatBytes(used)}
-              </span>
-              <span className='text-[13px] text-muted-foreground'>
-                {t("rules.ofCap", {
-                  cap: rule.sharedAllowance
-                    ? t("rules.capShared", { bytes: formatBytes(allowance) })
-                    : formatBytes(allowance),
-                })}{" "}
-                · {cycleLabel(rule.cycle, t)}
-              </span>
-            </div>
-            <Bar spent={spent} tone={meterTone(spent, paused)} />
-          </Section>
+          <ScheduleAllowanceSection
+            usedBytes={used}
+            ofLabel={t("rules.ofCap", {
+              cap: rule.sharedAllowance
+                ? t("rules.capShared", { bytes: formatBytes(allowance) })
+                : formatBytes(allowance),
+            })}
+            cycle={rule.cycle}
+            bar={{ spent, tone: meterTone(spent, paused) }}
+          />
         )}
 
         {(leading === "allowance" || (leading === "schedule" && capped)) && (

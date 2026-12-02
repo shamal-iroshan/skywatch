@@ -1,48 +1,42 @@
-// Full client manager backed by the router's gRPC API. Two tabs (Devices /
-// Nodes), and a drill-in for whichever row is selected.
-//
-// This file is the router: it owns the tab, resolves `selectedKey` to a node or
-// a device, and hands off. The rows and both detail views live beside it.
+// The Network panel: tabs for connected devices, mesh nodes and data-limit
+// rules, plus a detail view for whichever device or node is selected. This file
+// only picks what to show; the lists (NetworkLists.tsx) and detail views live
+// beside it.
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Trans, useTranslation } from "react-i18next";
+import { useTranslation } from "react-i18next";
+import { usageKey } from "@core/clientUsage";
+import { useClientTotals } from "../../hooks/useClientTotals";
+import { useCloudAccount } from "../../hooks/useCloudAccount";
+import { useNow } from "../../hooks/useNow";
+import { useOuiRegistry } from "../../hooks/useOuiRegistry";
+import { useRadioTemps } from "../../hooks/useRadioTemps";
+import { useRememberSelfDevice } from "../../hooks/useRememberSelfDevice";
 import {
   CLIENTS_POLL_MS,
   CLOUD_CLIENTS_POLL_MS,
   type RouterNetwork,
 } from "../../hooks/useRouterNetwork";
-import { useRadioTemps } from "../../hooks/useRadioTemps";
 import { useSelfIdentity } from "../../hooks/useSelfIdentity";
-import { useRememberSelfDevice } from "../../hooks/useRememberSelfDevice";
-import { matchesSelf, selfIdentified } from "../../lib/selfIdentity";
 import {
   accountRosterNoticeDismissed,
   setAccountRosterNoticeDismissed,
 } from "../../lib/accountRosterNotice";
-import { requestPanel } from "../../hooks/usePanelRouting";
-import { useCloudAccount } from "../../hooks/useCloudAccount";
-import { AccountRequiredNotice } from "../shared/AccountRequiredNotice";
-import { AccountRosterOffer } from "./AccountRosterOffer";
-import { inlineLinkButton } from "../ui/action-button";
 import type { RouterUnreachable } from "../../lib/routerDiagnosis";
+import { matchesSelf, selfIdentified } from "../../lib/selfIdentity";
+import { AccountRequiredNotice } from "../shared/AccountRequiredNotice";
+import { Callout } from "../ui/callout";
 import { DetailsModal } from "../ui/details-modal";
 import { Loading } from "../ui/loading";
-import { Callout } from "../ui/callout";
 import { SegmentedControl } from "../ui/segmented-control";
-import { RouterIcon } from "../../assets/icons/RouterIcon";
+import { AccountRosterOffer } from "./AccountRosterOffer";
 import { DeviceDetail } from "./DeviceDetail";
-import { RulesTab } from "./rules/RulesTab";
+import { DevicesTab, NodesTab } from "./NetworkLists";
 import { NodeDetail } from "./NodeDetail";
-import { DeviceRow, NetworkRow } from "./NetworkRow";
 import { buildNodeRoster } from "./nodeRoster";
-import { DeviceMergePrompt } from "../shared/DeviceMergePrompt";
-import { useOuiRegistry } from "../../hooks/useOuiRegistry";
-import { useClientTotals } from "../../hooks/useClientTotals";
-import { useNow } from "../../hooks/useNow";
-import { usageKey } from "@core/clientUsage";
-import { clientHasCounters } from "@core/dishClient";
-import { clientEntryKey, displayName, isClientDevice, liveThroughputMbps } from "./networkFormat";
-import type { MemberCandidate } from "./rules/allowanceTerms";
+import { clientEntryKey, isClientDevice, sortDevicesForList } from "./networkFormat";
+import { buildMeterCandidates } from "./rules/memberCandidates";
+import { RulesTab } from "./rules/RulesTab";
 
 export function NetworkPanel({
   network,
@@ -102,7 +96,7 @@ function NetworkPanelBody({
   useRememberSelfDevice(network.clients, network.clientsSource, self);
   // The odometer's records, for the split-record question below the device list.
   // The rows themselves come from the router and know nothing about stored totals.
-  const { totals, mergeCandidates, aliases, writeError, answerMerge } = useClientTotals();
+  const clientTotals = useClientTotals();
   const nowMs = useNow(30_000);
   // Both halves of what pausing needs, so the list can name whichever is missing.
   const { status: cloudStatus } = useCloudAccount(true);
@@ -124,55 +118,20 @@ function NetworkPanelBody({
   }, [network.clientsSource]);
 
   const devices = useMemo(() => network.clients.filter(isClientDevice), [network.clients]);
-  // The viewer's own device pins to the top (like the app), then by throughput.
-  //
-  // Ordered on the rates captured with the roster rather than the live ones: the
-  // sort key is throughput, and re-sorting on every 1 Hz rate tick reorders the
-  // list once a second under a header promising 5 s. This holds the order until
-  // there is a new roster to order.
-  const sortedDevices = useMemo(() => {
-    return [...devices].sort((a, b) => {
-      const selfDelta = Number(matchesSelf(b, self)) - Number(matchesSelf(a, self));
-      if (selfDelta !== 0) return selfDelta;
-      return (
-        liveThroughputMbps(b, network.ratesAtRoster) - liveThroughputMbps(a, network.ratesAtRoster)
-      );
-    });
-  }, [devices, self, network.ratesAtRoster]);
+  const sortedDevices = useMemo(
+    () => sortDevicesForList(devices, self, network.ratesAtRoster),
+    [devices, self, network.ratesAtRoster],
+  );
 
-  // A merged device goes on answering the router under its old id, so everything
-  // keyed by the odometer resolves through this first. The live-roster maps
-  // (rates, throughput history) do not: they are keyed by what the router said.
+  // A merged device still answers the router under its old id, so anything keyed
+  // by the usage records resolves through the aliases first. (Rates and series
+  // are keyed by what the router reports and need no resolving.)
+  const { totals, aliases } = clientTotals;
   const resolveMeterKey = useCallback((key: string) => aliases.get(key) ?? key, [aliases]);
-
-  // Both lists, deduped: neither is the network on its own. The odometer knows
-  // devices that are away, the roster knows devices nothing has been counted for.
-  const meterCandidates = useMemo(() => {
-    const byKey = new Map<string, MemberCandidate>();
-    for (const total of totals ?? []) {
-      const clientKey = resolveMeterKey(usageKey(total.clientId, total.macAddress));
-      byKey.set(clientKey, {
-        clientKey,
-        name: total.name?.trim() || total.macAddress,
-        macAddress: total.macAddress,
-        active: false,
-        lastSeenMs: total.lastSeenMs,
-      });
-    }
-    for (const client of devices) {
-      const clientKey = resolveMeterKey(usageKey(client.clientId, client.macAddress));
-      const held = byKey.get(clientKey);
-      byKey.set(clientKey, {
-        clientKey,
-        name: displayName(client, t),
-        macAddress: client.macAddress ?? held?.macAddress ?? "",
-        active: true,
-        lastSeenMs: held?.lastSeenMs ?? 0,
-        hasCounters: clientHasCounters(client),
-      });
-    }
-    return [...byKey.values()];
-  }, [totals, devices, resolveMeterKey, t]);
+  const meterCandidates = useMemo(
+    () => buildMeterCandidates(totals ?? [], devices, resolveMeterKey, t),
+    [totals, devices, resolveMeterKey, t],
+  );
 
   if (network.routerReachable === null) {
     return <Loading message={t("settings.contactingRouter")} />;
@@ -285,85 +244,20 @@ function NetworkPanelBody({
       )}
 
       {tab === "connected" && (
-        <>
-          {viaCloud && network.accountRosterError && (
-            <div className='mb-2 text-[11.5px] text-destructive'>{network.accountRosterError}</div>
-          )}
-          <ListSection
-            caption={`${t("network.deviceCount", { count: devices.length })} · ${
-              viaCloud
-                ? network.accountRosterError
-                  ? t("network.viaAccountStale")
-                  : t("network.viaAccount", { seconds: CLOUD_CLIENTS_POLL_MS / 1000 })
-                : t("network.liveFromRouter", { seconds: CLIENTS_POLL_MS / 1000 })
-            }`}
-          >
-            {sortedDevices.map((client, index) => (
-              <DeviceRow
-                key={clientEntryKey(client) ?? index}
-                client={client}
-                self={self}
-                onSelect={onSelect}
-              />
-            ))}
-          </ListSection>
-          {accountUnavailable && (
-            <Callout tone='info' iconSeverity='warn' className='mt-2.5'>
-              <Trans
-                i18nKey='network.pauseDisabledAccount'
-                values={{
-                  action: needsAccount ? t("network.signIn") : t("network.reconnect"),
-                }}
-                components={{
-                  account: (
-                    <button
-                      type='button'
-                      className={inlineLinkButton}
-                      onClick={() => requestPanel("account")}
-                    />
-                  ),
-                }}
-              />
-            </Callout>
-          )}
-          {/* The device list is where a split record is noticed — one name on two
-              entries — so the question belongs here as well as on the usage panel.
-              Outside ListSection, whose rows scroll within a fixed height: a
-              question placed among them would sit below the fold on a busy network.
-              Both surfaces read the same candidate list, so answering in one closes
-              it in the other on the next refresh. */}
-          <DeviceMergePrompt
-            candidates={mergeCandidates}
-            totals={totals ?? []}
-            nowMs={nowMs}
-            onAnswer={(candidate, same) => void answerMerge(candidate, same)}
-          />
-          {/* A refused write removes the prompt optimistically, so without this the
-              answer would appear to have been taken until the next reload. */}
-          {writeError && <div className='py-2.5 text-[12.5px] text-destructive'>{writeError}</div>}
-        </>
+        <DevicesTab
+          devices={sortedDevices}
+          self={self}
+          viaCloud={viaCloud}
+          accountRosterError={network.accountRosterError}
+          accountUnavailable={accountUnavailable}
+          needsAccount={needsAccount}
+          totals={clientTotals}
+          nowMs={nowMs}
+          onSelect={onSelect}
+        />
       )}
 
-      {tab === "nodes" && (
-        <ListSection caption={t("network.nodesCaption")}>
-          {nodes.map((node) => (
-            <NetworkRow
-              key={node.key}
-              icon={<RouterIcon size={20} className={!node.connected ? "opacity-35" : undefined} />}
-              name={node.name}
-              sub={node.status}
-              band={
-                node.devices.length
-                  ? t("network.deviceCount", { count: node.devices.length })
-                  : undefined
-              }
-              showChevron={node.connected}
-              disabled={!node.connected}
-              onClick={() => node.client?.macAddress && onSelect(node.client.macAddress)}
-            />
-          ))}
-        </ListSection>
-      )}
+      {tab === "nodes" && <NodesTab nodes={nodes} onSelect={onSelect} />}
 
       {tab === "rules" && <RulesTab candidates={meterCandidates} />}
     </div>
@@ -375,20 +269,6 @@ function TabLabel({ text, count }: { text: string; count?: number }) {
   return (
     <>
       {text} <span className='ml-[3px] font-mono text-[11px] tabular-nums opacity-60'>{count}</span>
-    </>
-  );
-}
-
-/** Caption line plus the scrolling row list — identical framing on both tabs. */
-function ListSection({ caption, children }: { caption: string; children: React.ReactNode }) {
-  return (
-    <>
-      <div className='text-[11.5px] font-medium text-muted-foreground' style={{ marginBottom: 8 }}>
-        {caption}
-      </div>
-      <div className='thin-scroll flex max-h-[660px] flex-col gap-1.5 overflow-y-auto'>
-        {children}
-      </div>
     </>
   );
 }

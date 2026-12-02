@@ -8,6 +8,7 @@ import { throughputMbps, type WifiClientJson } from "@core/dishClient";
 import { usageKey } from "@core/clientUsage";
 import type { TranslationKey } from "@core/i18n/resources";
 import { vendorForMac, vendorLabel } from "../../lib/macVendor";
+import { matchesSelf, type SelfIdentity } from "../../lib/selfIdentity";
 import type { ThroughputRates } from "@core/throughputTracker";
 
 /** Silence past this reads as idle. Live polling shows noDataIdleS bouncing
@@ -126,4 +127,21 @@ export function deviceSubtitle(client: WifiClientJson, t: TFunction): string {
   // randomized MAC. Show it like the official app does rather than hiding it.
   if (vendor && !parts.includes(vendor)) parts.push(vendor);
   return parts.join(" · ") || t("network.unknownDevice");
+}
+
+/**
+ * This device first, then by throughput. Sorted on the rates captured with the
+ * roster, not the live ones, so the list doesn't reshuffle every second under a
+ * header that says it refreshes every 5 s.
+ */
+export function sortDevicesForList(
+  devices: readonly WifiClientJson[],
+  self: SelfIdentity,
+  ratesAtRoster: Map<string, ThroughputRates>,
+): WifiClientJson[] {
+  return [...devices].sort((a, b) => {
+    const selfDelta = Number(matchesSelf(b, self)) - Number(matchesSelf(a, self));
+    if (selfDelta !== 0) return selfDelta;
+    return liveThroughputMbps(b, ratesAtRoster) - liveThroughputMbps(a, ratesAtRoster);
+  });
 }

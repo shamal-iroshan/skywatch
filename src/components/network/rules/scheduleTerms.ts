@@ -5,7 +5,7 @@
 import { useState } from "react";
 import type { TFunction } from "i18next";
 import type { Schedule, ScheduleWindow } from "@core/schedule";
-import { weekdayNames } from "./allowanceTerms";
+import { weekdayNames } from "./ruleWording";
 
 const EVERY_DAY = [0, 1, 2, 3, 4, 5, 6];
 const WEEKDAYS = [1, 2, 3, 4, 5];

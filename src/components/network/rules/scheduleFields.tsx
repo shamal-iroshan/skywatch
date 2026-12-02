@@ -9,7 +9,7 @@ import { SegmentedControl } from "../../ui/segmented-control";
 import { Calendar } from "../../ui/calendar";
 import { TimeOfDayField } from "../../ui/time-of-day-field";
 import { useTimeLocale } from "../../../hooks/useTimeLocale";
-import { weekdayNames } from "./allowanceTerms";
+import { weekdayNames } from "./ruleWording";
 import { clockLabel, daysLabel, repeatTerms, runLabel, type ScheduleDraft } from "./scheduleTerms";
 
 /** A schedule's hours, read back rather than edited: the mode it opens the

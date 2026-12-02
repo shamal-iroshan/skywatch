@@ -6,7 +6,8 @@ import { useTranslation } from "react-i18next";
 import { Switch } from "../../ui/switch";
 import { Dialog, DialogContent } from "../../ui/dialog";
 import { AllowanceFields } from "./allowanceFields";
-import type { AllowanceDraft, RuleModeDraft } from "./allowanceTerms";
+import type { AllowanceDraft } from "./allowanceDraft";
+import type { RuleModeDraft } from "./ruleModeDraft";
 import { ScheduleFields } from "./scheduleFields";
 import type { ScheduleDraft } from "./scheduleTerms";
 

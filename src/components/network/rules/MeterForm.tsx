@@ -15,16 +15,12 @@ import { Button } from "../../ui/button";
 import { Callout } from "../../ui/callout";
 import { DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "../../ui/dialog";
 import { SpinLoader } from "../../loaders/SpinLoader";
-import { AppliesToField, RuleModesInfo, RuleModeToggle } from "./allowanceFields";
-import {
-  autoPauseDetail,
-  billingDayOf,
-  endsIn,
-  ruleTerms,
-  useAllowanceDraft,
-  useRuleModeDraft,
-  type MemberCandidate,
-} from "./allowanceTerms";
+import { AppliesToField } from "./AppliesToField";
+import { RuleModesInfo, RuleModeToggle } from "./allowanceFields";
+import { useAllowanceDraft } from "./allowanceDraft";
+import type { MemberCandidate } from "./memberCandidates";
+import { autoPauseDetail, ruleTerms, useRuleModeDraft } from "./ruleModeDraft";
+import { billingDayOf, endsIn } from "./ruleWording";
 import { MeasureFields, SwitchRow } from "./ruleFormBlocks";
 import { useScheduleDraft } from "./scheduleTerms";
 

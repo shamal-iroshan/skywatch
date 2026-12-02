@@ -14,15 +14,12 @@ import { Callout } from "../../ui/callout";
 import { Input } from "../../ui/input";
 import { SpinLoader } from "../../loaders/SpinLoader";
 import { DialogFooter, DialogHeader, DialogTitle } from "../../ui/dialog";
-import { AppliesToField, RuleModesInfo, RuleModeToggle } from "./allowanceFields";
-import {
-  autoPauseDetail,
-  billingDayOf,
-  ruleTerms,
-  useAllowanceDraft,
-  useRuleModeDraft,
-  type MemberCandidate,
-} from "./allowanceTerms";
+import { AppliesToField } from "./AppliesToField";
+import { RuleModesInfo, RuleModeToggle } from "./allowanceFields";
+import { useAllowanceDraft } from "./allowanceDraft";
+import type { MemberCandidate } from "./memberCandidates";
+import { autoPauseDetail, ruleTerms, useRuleModeDraft } from "./ruleModeDraft";
+import { billingDayOf } from "./ruleWording";
 import { MeasureFields, RuleDialogShell, SwitchRow } from "./ruleFormBlocks";
 import { useScheduleDraft } from "./scheduleTerms";
 

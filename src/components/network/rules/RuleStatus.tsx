@@ -14,10 +14,17 @@ import type { Rule, RuleMember } from "../../../hooks/useRules";
 import { Button } from "../../ui/button";
 import { Callout } from "../../ui/callout";
 import { DialogFooter, DialogHeader, DialogTitle, DialogDescription } from "../../ui/dialog";
-import type { MemberCandidate } from "./allowanceTerms";
-import { cycleLabel, endsAtLabel, formatDuration, timeLeft } from "./allowanceTerms";
-import { leadingMeasure, meterTone, scheduleDormant } from "./ruleMeasure";
-import { Bar, RuleStats, Section, Stat } from "./ruleReadout";
+import type { MemberCandidate } from "./memberCandidates";
+import { cycleLabel, endsAtLabel, formatDuration, timeLeft } from "./ruleWording";
+import { leadingMeasure, meterTone } from "./ruleMeasure";
+import {
+  Bar,
+  RuleStats,
+  ScheduleAllowanceSection,
+  ScheduleNowStats,
+  Section,
+  Stat,
+} from "./ruleReadout";
 import { ScheduleWindows } from "./scheduleFields";
 
 /** Device-type icon plus vendor, as the Network tab draws a device — a rule's
@@ -204,26 +211,7 @@ export function RuleStatus({
           </RuleStats>
         ) : leading === "schedule" ? (
           <RuleStats>
-            <Stat
-              label={
-                scheduleDormant(rule, nowMs)
-                  ? t("rules.resumesInLabel")
-                  : rule.windowBlocked
-                    ? t("rules.opensInLabel")
-                    : t("rules.closesInLabel")
-              }
-              value={rule.windowEndMs ? (timeLeft(rule.windowEndMs, nowMs, t) ?? "—") : "—"}
-            />
-            <Stat
-              label={t("rules.rightNow")}
-              value={
-                scheduleDormant(rule, nowMs)
-                  ? t("rules.notScheduled")
-                  : rule.windowBlocked
-                    ? t("rules.paused")
-                    : t("rules.online")
-              }
-            />
+            <ScheduleNowStats rule={rule} nowMs={nowMs} />
             <Stat label={t("rules.devices")} value={deviceCount} />
           </RuleStats>
         ) : (
@@ -254,17 +242,12 @@ export function RuleStatus({
         {/* A rule that leads with its hours can still carry an allowance, and one
             that leads with a timer never does. */}
         {leading === "schedule" && capped && (
-          <Section label={t("rules.dataAllowance")}>
-            <div className='flex items-baseline justify-between gap-3'>
-              <span className='text-[15px] font-semibold tabular-nums text-foreground'>
-                {formatBytes(rule.usageBytes)}
-              </span>
-              <span className='text-[13px] text-muted-foreground'>
-                {ofAllocation} · {cycleLabel(rule.cycle, t)}
-              </span>
-            </div>
-            {!perDevice && <Bar spent={spent} tone={meterTone(spent, rule.paused)} />}
-          </Section>
+          <ScheduleAllowanceSection
+            usedBytes={rule.usageBytes}
+            ofLabel={ofAllocation}
+            cycle={rule.cycle}
+            bar={perDevice ? null : { spent, tone: meterTone(spent, rule.paused) }}
+          />
         )}
 
         {perDevice ? (

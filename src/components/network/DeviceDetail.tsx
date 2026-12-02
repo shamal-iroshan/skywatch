@@ -1,7 +1,7 @@
-// Drill-in for one client device: identity header with rename, the spec sheet,
-// and its throughput charts.
+// One device's detail view: name (with rename), pause and data-limit controls,
+// its facts, and its throughput charts.
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { throughputMbps, type WifiClientJson } from "@core/dishClient";
 import { usageKey, type ClientUsageTotal } from "@core/clientUsage";
@@ -18,19 +18,16 @@ import { MeterIcon } from "../../assets/icons/MeterIcon";
 import { METER_INDICATOR_COLOR, meterIndicatorForRule } from "./rules/meterIndicator";
 import { DeviceThroughput } from "./DeviceThroughput";
 import { DataMeterDialog } from "./rules/DataMeterDialog";
-import type { MemberCandidate } from "./rules/allowanceTerms";
+import type { MemberCandidate } from "./rules/memberCandidates";
 import { useDataMeter } from "../../hooks/useDataMeter";
 import { buildDeviceFacts } from "./deviceFacts";
 import { deviceRowSubtitle } from "./deviceRowSubtitle";
-import { displayName, pauseSettleTimeoutMs, signalQuality } from "./networkFormat";
+import { displayName, signalQuality } from "./networkFormat";
 import { Button } from "../ui/button";
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { SpinLoader } from "../loaders/SpinLoader";
-import {
-  AccountRequiredError,
-  clientPauseControlAvailable,
-  setRouterClientPaused,
-} from "../../lib/routerClientUpdate";
+import { AccountRequiredError, clientPauseControlAvailable } from "../../lib/routerClientUpdate";
+import { useDevicePause } from "./useDevicePause";
 import { AccountRequiredNotice } from "../shared/AccountRequiredNotice";
 import { errorText } from "../../lib/errorText";
 import { useCloudAccount } from "../../hooks/useCloudAccount";
@@ -94,15 +91,7 @@ export function DeviceDetail({
   const { t } = useTranslation();
   const [editing, setEditing] = useState(false);
   const [editingMeter, setEditingMeter] = useState(false);
-  const [pendingPaused, setPendingPaused] = useState<boolean | null>(null);
   const [confirmingPause, setConfirmingPause] = useState(false);
-  const [pauseError, setPauseError] = useState<Error | null>(null);
-  const paused = client.blocked === true;
-  // The roster agreeing with what was asked is what ends the pending state, and
-  // adjusting it here rather than in an effect keeps the label from rendering one
-  // frame of the stale value first.
-  if (pendingPaused !== null && paused === pendingPaused) setPendingPaused(null);
-  const pauseBusy = pendingPaused !== null && paused !== pendingPaused;
   const { status: cloudStatus } = useCloudAccount(true);
   const meterKey = client.macAddress
     ? resolveMeterKey(usageKey(client.clientId, client.macAddress))
@@ -126,28 +115,8 @@ export function DeviceDetail({
     cloudConnected: true,
   });
 
-  useEffect(() => {
-    if (pendingPaused === null) return;
-    const timer = window.setTimeout(() => {
-      setPendingPaused(null);
-      setPauseError(new Error(t("network.routerNotApplied")));
-    }, pauseSettleTimeoutMs(rosterRefreshMs));
-    return () => {
-      window.clearTimeout(timer);
-    };
-  }, [pendingPaused, rosterRefreshMs, t]);
-
-  const applyPaused = async (next: boolean) => {
-    if (client.clientId === undefined || pauseBusy || !showPauseControl) return;
-    setPendingPaused(next);
-    setPauseError(null);
-    try {
-      await setRouterClientPaused(client.clientId, next);
-    } catch (error) {
-      setPendingPaused(null);
-      setPauseError(error as Error);
-    }
-  };
+  const pause = useDevicePause(client, showPauseControl, rosterRefreshMs);
+  const { paused } = pause;
 
   const quality = signalQuality(client);
   const name = displayName(client, t);
@@ -238,17 +207,17 @@ export function DeviceDetail({
               variant={paused ? "outline" : "secondary"}
               size='sm'
               className='min-w-[5.5rem] cursor-pointer disabled:cursor-not-allowed disabled:opacity-100'
-              disabled={pauseBusy}
+              disabled={pause.busy}
               onClick={() => {
-                if (paused) void applyPaused(false);
+                if (paused) void pause.apply(false);
                 else setConfirmingPause(true);
               }}
             >
-              {pauseBusy ? (
+              {pause.busy ? (
                 <SpinLoader
                   variant='segment'
                   size={16}
-                  label={pendingPaused ? t("network.pausing") : t("network.unpausing")}
+                  label={pause.pending ? t("network.pausing") : t("network.unpausing")}
                 />
               ) : paused ? (
                 t("network.unpause")
@@ -260,49 +229,24 @@ export function DeviceDetail({
         </div>
       </div>
 
-      {/* Pausing is confirmed, unpausing is not: only one of the two takes a device
-          off the internet, and the way back is not obvious from the device itself. */}
-      <Dialog open={confirmingPause} onOpenChange={setConfirmingPause}>
-        <DialogContent
-          showCloseButton={false}
-          className='gap-3 sm:max-w-md'
-          overlayClassName='bg-black/30 backdrop-blur-[2px]'
-        >
-          <DialogHeader>
-            <DialogTitle className='text-[19px] leading-snug'>
-              {t("network.pauseConfirmTitle", { name })}
-            </DialogTitle>
-            <DialogDescription className='text-[13.5px] leading-relaxed'>
-              {t("network.pauseConfirmBody")}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter className='mt-2 gap-2'>
-            <Button
-              variant='outline'
-              className='cursor-pointer sm:min-w-28'
-              onClick={() => setConfirmingPause(false)}
-            >
-              {t("common.cancel")}
-            </Button>
-            <Button
-              className='cursor-pointer sm:min-w-28'
-              onClick={() => {
-                setConfirmingPause(false);
-                void applyPaused(true);
-              }}
-            >
-              {t("network.pause")}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {/* Only pausing is confirmed: it takes the device offline, and the way
+          back isn't obvious from the device itself. */}
+      <PauseConfirmDialog
+        open={confirmingPause}
+        deviceName={name}
+        onCancel={() => setConfirmingPause(false)}
+        onConfirm={() => {
+          setConfirmingPause(false);
+          void pause.apply(true);
+        }}
+      />
 
-      {pauseError && (
+      {pause.error && (
         <div className='mb-3 rounded-md border border-destructive/30 bg-transparent px-3 py-2 text-[12px] text-destructive'>
-          {pauseError instanceof AccountRequiredError ? (
+          {pause.error instanceof AccountRequiredError ? (
             <AccountRequiredNotice />
           ) : (
-            errorText(pauseError)
+            errorText(pause.error)
           )}
         </div>
       )}
@@ -339,5 +283,45 @@ export function DeviceDetail({
         routerReachable={routerReachable}
       />
     </div>
+  );
+}
+
+function PauseConfirmDialog({
+  open,
+  deviceName,
+  onCancel,
+  onConfirm,
+}: {
+  open: boolean;
+  deviceName: string;
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <Dialog open={open} onOpenChange={(next) => !next && onCancel()}>
+      <DialogContent
+        showCloseButton={false}
+        className='gap-3 sm:max-w-md'
+        overlayClassName='bg-black/30 backdrop-blur-[2px]'
+      >
+        <DialogHeader>
+          <DialogTitle className='text-[19px] leading-snug'>
+            {t("network.pauseConfirmTitle", { name: deviceName })}
+          </DialogTitle>
+          <DialogDescription className='text-[13.5px] leading-relaxed'>
+            {t("network.pauseConfirmBody")}
+          </DialogDescription>
+        </DialogHeader>
+        <DialogFooter className='mt-2 gap-2'>
+          <Button variant='outline' className='cursor-pointer sm:min-w-28' onClick={onCancel}>
+            {t("common.cancel")}
+          </Button>
+          <Button className='cursor-pointer sm:min-w-28' onClick={onConfirm}>
+            {t("network.pause")}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

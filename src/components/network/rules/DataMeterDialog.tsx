@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import type { DataMeter } from "../../../hooks/useDataMeter";
 import { DialogDescription, DialogHeader, DialogTitle } from "../../ui/dialog";
 import { SpinLoader } from "../../loaders/SpinLoader";
-import type { MemberCandidate } from "./allowanceTerms";
+import type { MemberCandidate } from "./memberCandidates";
 import { MeterForm } from "./MeterForm";
 import { MeterStatus } from "./MeterStatus";
 import { RuleDialogShell } from "./ruleFormBlocks";

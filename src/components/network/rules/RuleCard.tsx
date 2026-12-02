@@ -10,7 +10,7 @@ import { useNow } from "../../../hooks/useNow";
 import type { Rule } from "../../../hooks/useRules";
 import type { TranslationKey } from "@core/i18n/resources";
 import { cn } from "@/lib/utils";
-import { cycleLabel, formatDuration, timeLeft } from "./allowanceTerms";
+import { cycleLabel, formatDuration, timeLeft } from "./ruleWording";
 import {
   leadingMeasure,
   meterTone,

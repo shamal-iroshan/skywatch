@@ -18,7 +18,7 @@ import { RuleCard } from "./RuleCard";
 import { RuleStatus } from "./RuleStatus";
 import { RuleDialog } from "./RuleDialog";
 import { MeterIcon } from "../../../assets/icons/MeterIcon";
-import type { MemberCandidate } from "./allowanceTerms";
+import type { MemberCandidate } from "./memberCandidates";
 
 export function RulesTab({ candidates }: { candidates: MemberCandidate[] }) {
   const { t } = useTranslation();

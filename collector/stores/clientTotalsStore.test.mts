@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { ClientTotalsStore } from "./clientTotals.mts";
+import { ClientTotalsStore } from "./clientTotalsStore.mts";
 
 const MAC = "aa:bb:cc:dd:ee:ff";
 const A = 111;

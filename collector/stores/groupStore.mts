@@ -11,9 +11,9 @@ import {
   resolveGroupMembers,
   type DeviceGroup,
   type GroupAllowanceMode,
-} from "../core/deviceGroup.ts";
-import { listChanged, type IdentityResolver, type MeterCycle } from "../core/dataMeter.ts";
-import type { Schedule } from "../core/schedule.ts";
+} from "../../core/deviceGroup.ts";
+import { listChanged, type IdentityResolver, type MeterCycle } from "../../core/dataMeter.ts";
+import type { Schedule } from "../../core/schedule.ts";
 
 const VERSION = 1;
 

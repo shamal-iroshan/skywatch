@@ -25,7 +25,7 @@ import {
   readJsonLines,
   writeJsonLinesAtomically,
 } from "./jsonLinesFile.mts";
-import type { AlertSeverity } from "../core/alertDefinitions.ts";
+import type { AlertSeverity } from "../../core/alertDefinitions.ts";
 
 /** The two devices, plus "system" for conditions the historian observes about
  *  them rather than reads off them — chiefly a device not answering at all,

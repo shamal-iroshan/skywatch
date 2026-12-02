@@ -12,7 +12,7 @@ import {
   readJsonLines,
   writeJsonLinesAtomically,
 } from "./jsonLinesFile.mts";
-import type { OutageReport } from "../core/postmortem.ts";
+import type { OutageReport } from "../../core/postmortem.ts";
 
 // 30 days. Self-contained and small, so a month costs a handful of rows; the
 // events panel beside it is 48 h, which is why the report lives longer.

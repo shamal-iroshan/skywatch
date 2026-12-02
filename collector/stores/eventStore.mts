@@ -21,7 +21,7 @@ import {
   readJsonLines,
   writeJsonLinesAtomically,
 } from "./jsonLinesFile.mts";
-import { canonicalCause, type BandSwitch } from "../core/telemetry.ts";
+import { canonicalCause, type BandSwitch } from "../../core/telemetry.ts";
 
 export interface StoredEvent {
   startMs: number;

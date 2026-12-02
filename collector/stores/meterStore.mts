@@ -29,7 +29,7 @@ import {
   type MeterReading,
   type MeterRule,
   type MeterTransition,
-} from "../core/dataMeter.ts";
+} from "../../core/dataMeter.ts";
 import {
   clearSettledOverrides,
   forgetSettled,
@@ -37,9 +37,9 @@ import {
   type DevicePause,
   type DevicePauses,
   type PauseState,
-} from "../core/devicePause.ts";
-import { projectGroupRules, type DeviceGroup } from "../core/deviceGroup.ts";
-import type { Schedule } from "../core/schedule.ts";
+} from "../../core/devicePause.ts";
+import { projectGroupRules, type DeviceGroup } from "../../core/deviceGroup.ts";
+import type { Schedule } from "../../core/schedule.ts";
 
 const VERSION = 2;
 

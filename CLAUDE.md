@@ -29,6 +29,8 @@ a clean rebrand:
   alert engine, data-meter rules, the English text catalog (`core/i18n/locales/en.json`),
   and `core/projectLinks.ts` (repo + Ko-fi URLs).
 - `collector/` the "historian" recorder (runs inside the app; standalone via `npm run historian`).
+  Entry `historian.mts`; `devices/` (dish/router calls), `recording/` (polls), `meters/`
+  (data allowances), `http/api.mts` (routes), `stores/` (files). See `collector/README.md`.
 - `electron/` desktop shell: window, tray/menu-bar throughput, notifications, login item,
   `app://` protocol, keychain-backed Starlink session, preload bridge.
 - `cloud/` optional starlink.com account client. `dev/` Vite dev proxies.

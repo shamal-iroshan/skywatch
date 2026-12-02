@@ -1,15 +1,15 @@
-// Persistent per-minute latency store, dependency-free (JSON Lines append log).
+// Persistent per-minute energy store, dependency-free (JSON Lines append log).
 //
-// One line per *completed* wall-clock minute holding that minute's latency
-// histogram and sums (see core/latencyBuckets). Mirrors the energy store's
-// shape and lifecycle: current-year minutes in detail, older minutes folded
-// into one row per month before the minutes go, so a year of latency quality
-// stays answerable without re-fetching the dish.
+// One line per *completed* wall-clock minute: { minute, wattSeconds, samples }.
+// `minute` is epoch seconds at the minute's start. `samples` counts the
+// per-second readings actually collected for that minute (≤60) — so gaps in
+// collection show up as low sample counts rather than fabricated energy.
 //
 // Retention follows the calendar, the way Starlink's own usage page does:
 // per-minute detail for the current year only. Older minutes are not deleted —
-// they are folded into one row per month before the minutes go. A year of
-// minutes is ~525k lines; the rollup answers "how was March?" with one.
+// they are folded into one row per month (see MonthBucket) before the minutes
+// go. A year of minutes is ~525k lines to answer "how much in March"; the
+// rollup answers it with one, and nothing any view can draw is lost.
 
 import {
   appendJsonLines,
@@ -18,27 +18,20 @@ import {
   writeJsonLinesAtomically,
 } from "./jsonLinesFile.mts";
 import {
-  foldLatencyMinutesToMonths,
-  latencyMonthKeyOf,
-  latencyYearStartSec,
-  addLatencyMonthBucket,
-  type LatencyMinuteBucket,
-  type LatencyMonthBucket,
-} from "../core/latencyBuckets.ts";
+  foldSamplesToMinutes,
+  foldMinutesToMonths,
+  monthKeyOf,
+  startOfYearSec,
+  type MinuteBucket,
+  type MonthBucket,
+} from "../../core/energyBuckets.ts";
 
 // The fold primitives and bucket shapes are shared with the extension, so they
 // live in core; re-exported here because this store and the historian have
 // always reached for them by this name.
-export {
-  foldLatencyMinutesToMonths,
-  latencyMonthKeyOf,
-  latencyYearStartSec,
-  addLatencyMonthBucket,
-  type LatencyMinuteBucket,
-  type LatencyMonthBucket,
-};
+export { foldSamplesToMinutes, type MinuteBucket, type MonthBucket };
 
-export class LatencyStore {
+export class EnergyStore {
   private maxWrittenMinute = -1;
   /** Sibling log holding one row per archived month. */
   private readonly monthlyPath: string;
@@ -59,7 +52,7 @@ export class LatencyStore {
    */
   compact(): number {
     const all = this.readAll();
-    const cutoffSec = latencyYearStartSec(new Date());
+    const cutoffSec = startOfYearSec(new Date());
     const kept = all.filter((bucket) => bucket.minute >= cutoffSec);
     const expired = all.filter((bucket) => bucket.minute < cutoffSec);
     if (expired.length === 0) return 0;
@@ -68,10 +61,8 @@ export class LatencyStore {
     // is append-only, so a month written twice would read back as two rows
     // instead of one.
     const archived = new Set(this.readMonths().map((row) => row.month));
-    const notYetArchived = expired.filter(
-      (bucket) => !archived.has(latencyMonthKeyOf(bucket.minute)),
-    );
-    const folded = foldLatencyMinutesToMonths(notYetArchived);
+    const notYetArchived = expired.filter((bucket) => !archived.has(monthKeyOf(bucket.minute)));
+    const folded = foldMinutesToMonths(notYetArchived);
     appendJsonLines(
       this.monthlyPath,
       [...folded.values()].sort((a, b) => a.month - b.month),
@@ -82,8 +73,8 @@ export class LatencyStore {
   }
 
   /** Archived monthly summaries, oldest first. Cheap: one row per month. */
-  readMonths(): LatencyMonthBucket[] {
-    return readJsonLines<LatencyMonthBucket>(this.monthlyPath).sort((a, b) => a.month - b.month);
+  readMonths(): MonthBucket[] {
+    return readJsonLines<MonthBucket>(this.monthlyPath).sort((a, b) => a.month - b.month);
   }
 
   /** Newest minute already persisted; incoming samples at/below this are ignored to avoid double-counting on restart. */
@@ -91,17 +82,17 @@ export class LatencyStore {
     return this.maxWrittenMinute;
   }
 
-  append(bucket: LatencyMinuteBucket): void {
+  append(bucket: MinuteBucket): void {
     appendJsonLines(this.filePath, [bucket]);
     if (bucket.minute > this.maxWrittenMinute) this.maxWrittenMinute = bucket.minute;
   }
 
-  private readAll(): LatencyMinuteBucket[] {
-    return readJsonLines<LatencyMinuteBucket>(this.filePath);
+  private readAll(): MinuteBucket[] {
+    return readJsonLines<MinuteBucket>(this.filePath);
   }
 
   /** Persisted buckets whose minute falls in [startSec, endSec). */
-  readRange(startSec: number, endSec: number): LatencyMinuteBucket[] {
+  readRange(startSec: number, endSec: number): MinuteBucket[] {
     return this.readAll().filter((bucket) => bucket.minute >= startSec && bucket.minute < endSec);
   }
 }

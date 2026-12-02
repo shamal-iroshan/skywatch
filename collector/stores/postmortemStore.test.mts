@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { PostmortemStore } from "./postmortemStore.mts";
-import type { OutageReport } from "../core/postmortem.ts";
+import type { OutageReport } from "../../core/postmortem.ts";
 
 let dir: string;
 let file: string;

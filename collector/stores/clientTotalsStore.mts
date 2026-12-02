@@ -8,7 +8,7 @@
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { ClientTotalsCore, migrateSnapshot, type ClientTotal } from "../core/clientTotals.ts";
+import { ClientTotalsCore, migrateSnapshot, type ClientTotal } from "../../core/clientTotals.ts";
 
 export type { ClientTotal };
 

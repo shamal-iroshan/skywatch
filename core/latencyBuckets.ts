@@ -1,10 +1,7 @@
 // Per-minute latency aggregates folded from per-second telemetry samples, so a
 // day or week of latency quality can be summarised without keeping every 1 Hz
-// sample (those are trimmed to six hours). Pure and IO-free, so both recorders
-// — the collector and the extension — share one definition of a minute's latency
-// shape; the collector folds a poll's samples before appending to disk, the
-// extension (if it adopts this) folds each drain the same way. Both must agree
-// on what a minute holds or their histories diverge.
+// sample (those are trimmed to six hours). Pure and IO-free: the recorder folds
+// each poll's samples here before writing them to disk.
 //
 // A minute keeps, per source (dish pop-ping and router pop-ping), a 16-bin
 // histogram plus the running sums needed for a mean and a standard deviation.
@@ -14,6 +11,7 @@
 // keep a year of minutes on disk, yet resolves the 0–100 ms band Starlink
 // latency mostly lives in to 10 ms.
 
+import { startOfMonth, startOfYear, toEpochSec } from "./calendar";
 import type { TelemetrySample } from "./telemetry";
 
 // 10 ms steps across the band latency normally occupies, then a few coarser
@@ -145,19 +143,13 @@ export interface LatencyMonthBucket {
 
 /** Local start of the calendar month a minute falls in, epoch seconds. */
 export function latencyMonthKeyOf(minuteSec: number): number {
-  const date = new Date(minuteSec * 1000);
-  date.setHours(0, 0, 0, 0);
-  date.setDate(1);
-  return Math.floor(date.getTime() / 1000);
+  return toEpochSec(startOfMonth(minuteSec * 1000));
 }
 
 /** Local start of the current calendar year, epoch seconds — the boundary the
  *  minute store keeps detail back to. */
 export function latencyYearStartSec(now: Date): number {
-  const date = new Date(now);
-  date.setHours(0, 0, 0, 0);
-  date.setMonth(0, 1);
-  return Math.floor(date.getTime() / 1000);
+  return toEpochSec(startOfYear(now.getTime()));
 }
 
 function addSource(base: LatencySourceStats, add: LatencySourceStats): LatencySourceStats {

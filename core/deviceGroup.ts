@@ -59,7 +59,7 @@ export interface DeviceGroup {
  * An id for a group being created, unique against the groups already held.
  *
  * The clock alone is not enough: two groups written in the same millisecond — two
- * windows, or the desktop and the extension against one store — land on one id,
+ * windows writing to one store — land on one id,
  * and `upsert` replaces by id, so the second silently takes the first's place. The
  * random half makes that a coincidence rather than a certainty, and the check
  * against `taken` makes it impossible.

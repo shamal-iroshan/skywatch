@@ -2,6 +2,7 @@
 // byte counter and remembers nothing), so whatever isn't sampled here is lost.
 // Polled at 5 Hz to catch each counter step; recorded at 1 Hz.
 
+import { startOfMonth, toEpochSec } from "../../core/calendar.ts";
 import { resolveHostIdentity, type HostNetworkIdentity } from "../../core/hostNetworkIdentity.ts";
 import { clientIsHost } from "../../core/routerClientUpdate.ts";
 import { ThroughputTracker } from "../../core/throughputTracker.ts";
@@ -99,18 +100,18 @@ async function readClients(): Promise<ClientReading[]> {
 
     // Folded at the fast poll so a reconnect's counter reset is caught at once.
     if (counters) {
-      clientTotals.observe(
-        client.clientId,
-        client.macAddress,
-        counters.rxBytes,
-        counters.txBytes,
-        nowMs,
-        client.givenName ?? client.name,
-        totalsLiveKeys,
-        client.captiveClientId,
-        isHost ? takePendingSelfTraffic() : undefined,
-        client.ipAddress,
-      );
+      clientTotals.observe({
+        clientId: client.clientId,
+        macAddress: client.macAddress,
+        rxBytes: counters.rxBytes,
+        txBytes: counters.txBytes,
+        atMs: nowMs,
+        name: client.givenName ?? client.name,
+        liveKeys: totalsLiveKeys,
+        captiveClientId: client.captiveClientId,
+        selfTraffic: isHost ? takePendingSelfTraffic() : undefined,
+        ipAddress: client.ipAddress,
+      });
     }
 
     // Fallback when no counter delta is available yet. The 15 s average, not
@@ -181,10 +182,7 @@ export function recordClients(): void {
  * total, so a restart doesn't count anything twice.
  */
 export function seedClientTotals(nowMs: number): void {
-  const monthStart = new Date(nowMs);
-  monthStart.setHours(0, 0, 0, 0);
-  monthStart.setDate(1);
-  const monthStartSec = Math.floor(monthStart.getTime() / 1000);
+  const monthStartSec = toEpochSec(startOfMonth(nowMs));
   const perMac = new Map<string, { rx: number; tx: number; lastMs: number; name?: string }>();
   for (const row of clientStore.history(6)) {
     if (row.minute < monthStartSec) continue;

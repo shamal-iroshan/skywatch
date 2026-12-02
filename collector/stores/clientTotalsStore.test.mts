@@ -12,6 +12,35 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ClientTotalsStore } from "./clientTotalsStore.mts";
+import type { CounterReading } from "../../core/clientTotals.ts";
+
+/** Positional shorthand for observe(), to keep the many calls below compact. */
+function observe(
+  target: { observe(reading: CounterReading): void },
+  clientId: number | undefined,
+  macAddress: string,
+  rxBytes: number,
+  txBytes: number,
+  atMs: number,
+  name: string | undefined,
+  liveKeys: Set<string>,
+  captiveClientId?: string,
+  selfTraffic?: { receivedBytes: number; sentBytes: number },
+  ipAddress?: string,
+): void {
+  target.observe({
+    clientId,
+    macAddress,
+    rxBytes,
+    txBytes,
+    atMs,
+    name,
+    liveKeys,
+    captiveClientId,
+    selfTraffic,
+    ipAddress,
+  });
+}
 
 const MAC = "aa:bb:cc:dd:ee:ff";
 const A = 111;
@@ -40,7 +69,7 @@ describe("ClientTotalsStore.observe arithmetic (single device)", () => {
   // One device, one clientId. Adoption never fires (the key is found or brand
   // new), so this isolates the delta arithmetic.
   const obs = (store: ClientTotalsStore, rx: number, tx: number, at: number, name?: string) =>
-    store.observe(A, MAC, rx, tx, at, name, live(A));
+    observe(store, A, MAC, rx, tx, at, name, live(A));
   const rx = (store: ClientTotalsStore) => store.totals(String(A))[0].rxBytes;
 
   it("sums forward counter deltas, ignoring the first (baseline) reading", () => {
@@ -118,10 +147,10 @@ describe("ClientTotalsStore.observe with same-MAC devices", () => {
       { clientId: 1, macAddress: MAC },
       { clientId: 2, macAddress: MAC },
     ]);
-    store.observe(1, MAC, 1_000, 0, T0, "Govee A", lk);
-    store.observe(2, MAC, 5_000, 0, T0, "Govee B", lk);
-    store.observe(1, MAC, 1_500, 0, T0 + 1_000, "Govee A", lk); // A +500
-    store.observe(2, MAC, 5_200, 0, T0 + 1_000, "Govee B", lk); // B +200
+    observe(store, 1, MAC, 1_000, 0, T0, "Govee A", lk);
+    observe(store, 2, MAC, 5_000, 0, T0, "Govee B", lk);
+    observe(store, 1, MAC, 1_500, 0, T0 + 1_000, "Govee A", lk); // A +500
+    observe(store, 2, MAC, 5_200, 0, T0 + 1_000, "Govee B", lk); // B +200
     expect(store.totals("1")[0].rxBytes).toBe(500);
     expect(store.totals("2")[0].rxBytes).toBe(200);
     expect(store.totals()).toHaveLength(2);
@@ -133,10 +162,10 @@ describe("ClientTotalsStore.observe with same-MAC devices", () => {
       { clientId: 1, macAddress: MAC },
       { clientId: 2, macAddress: MAC },
     ]);
-    store.observe(1, MAC, 9_000, 0, T0, "Govee A", lk);
-    store.observe(2, MAC, 4_000, 0, T0, "Govee B", lk);
-    store.observe(2, MAC, 250, 0, T0 + 1_000, "Govee B", lk); // B reconnect: +250 whole
-    store.observe(1, MAC, 9_100, 0, T0 + 1_000, "Govee A", lk); // A +100 (unaffected by B)
+    observe(store, 1, MAC, 9_000, 0, T0, "Govee A", lk);
+    observe(store, 2, MAC, 4_000, 0, T0, "Govee B", lk);
+    observe(store, 2, MAC, 250, 0, T0 + 1_000, "Govee B", lk); // B reconnect: +250 whole
+    observe(store, 1, MAC, 9_100, 0, T0 + 1_000, "Govee A", lk); // A +100 (unaffected by B)
     expect(store.totals("2")[0].rxBytes).toBe(250);
     expect(store.totals("1")[0].rxBytes).toBe(100);
   });
@@ -152,7 +181,7 @@ describe("ClientTotalsStore.observe with same-MAC devices", () => {
 describe("ClientTotalsStore.resolveLegacyMac", () => {
   it("gives the rows to the one device wearing an unshared MAC", () => {
     const store = tempStore();
-    store.observe(A, MAC, 1_000, 0, T0, "MacBook", live(A));
+    observe(store, A, MAC, 1_000, 0, T0, "MacBook", live(A));
     expect(store.resolveLegacyMac(MAC)).toBe(String(A));
   });
 
@@ -162,8 +191,8 @@ describe("ClientTotalsStore.resolveLegacyMac", () => {
       { clientId: 101, macAddress: MAC },
       { clientId: 102, macAddress: MAC },
     ]);
-    store.observe(101, MAC, 1_000, 0, T0, "bulb A", lk);
-    store.observe(102, MAC, 1_000, 0, T0, "bulb B", lk);
+    observe(store, 101, MAC, 1_000, 0, T0, "bulb A", lk);
+    observe(store, 102, MAC, 1_000, 0, T0, "bulb B", lk);
     expect(store.resolveLegacyMac(MAC)).toBeUndefined();
   });
 
@@ -173,7 +202,7 @@ describe("ClientTotalsStore.resolveLegacyMac", () => {
   it("ignores un-keyed buckets rather than counting them as a second device", () => {
     const store = tempStore();
     store.seed(MAC, 5_000, 100, T0, "MacBook"); // legacy bucket, no clientId
-    store.observe(A, MAC, 1_000, 0, T0 + 1_000, "MacBook", live(A));
+    observe(store, A, MAC, 1_000, 0, T0 + 1_000, "MacBook", live(A));
     expect(store.resolveLegacyMac(MAC)).toBe(String(A));
   });
 
@@ -191,23 +220,24 @@ describe("ClientTotalsStore.resolveLegacyMac", () => {
 describe("ClientTotalsStore adoption across a clientId reissue", () => {
   it("re-anchors an unknown clientId to the orphan when the MAC is unique", () => {
     const store = tempStore();
-    store.observe(111, MAC, 1_000, 0, T0, "iPhone", live(111));
-    store.observe(111, MAC, 6_000, 0, T0 + 1_000, "iPhone", live(111)); // +5000
+    observe(store, 111, MAC, 1_000, 0, T0, "iPhone", live(111));
+    observe(store, 111, MAC, 6_000, 0, T0 + 1_000, "iPhone", live(111)); // +5000
     expect(store.totals("111")[0].rxBytes).toBe(5_000);
     // Reset: same device returns as clientId 222 on the same unique MAC.
     const lk = store.notePoll([{ clientId: 222, macAddress: MAC }]);
-    store.observe(222, MAC, 40, 0, T0 + 2_000, "iPhone", lk); // adoption reading adds 0
+    observe(store, 222, MAC, 40, 0, T0 + 2_000, "iPhone", lk); // adoption reading adds 0
     expect(store.totals("111")).toHaveLength(0); // old key re-keyed away
     expect(store.totals("222")[0].rxBytes).toBe(5_000); // continued, not reset
-    store.observe(222, MAC, 90, 0, T0 + 3_000, "iPhone", live(222)); // +50
+    observe(store, 222, MAC, 90, 0, T0 + 3_000, "iPhone", live(222)); // +50
     expect(store.totals("222")[0].rxBytes).toBe(5_050);
   });
 
   it("adopts once: the next poll finds the new key directly and does not re-adopt", () => {
     const store = tempStore();
-    store.observe(111, MAC, 0, 0, T0, "iPhone", live(111));
-    store.observe(111, MAC, 1_000, 0, T0 + 1_000, "iPhone", live(111)); // +1000
-    store.observe(
+    observe(store, 111, MAC, 0, 0, T0, "iPhone", live(111));
+    observe(store, 111, MAC, 1_000, 0, T0 + 1_000, "iPhone", live(111)); // +1000
+    observe(
+      store,
       222,
       MAC,
       500,
@@ -217,7 +247,7 @@ describe("ClientTotalsStore adoption across a clientId reissue", () => {
       store.notePoll([{ clientId: 222, macAddress: MAC }]),
     ); // adopt
     // A stray reappearance of the old id must NOT re-adopt 222's now-live bucket.
-    store.observe(111, MAC, 12_345, 0, T0 + 3_000, "iPhone", live(111, 222));
+    observe(store, 111, MAC, 12_345, 0, T0 + 3_000, "iPhone", live(111, 222));
     expect(store.totals("222")[0].rxBytes).toBe(1_000);
     expect(store.totals("111")[0].rxBytes).toBe(0); // a genuinely fresh, separate bucket
   });
@@ -228,13 +258,13 @@ describe("ClientTotalsStore adoption across a clientId reissue", () => {
       { clientId: 1, macAddress: MAC },
       { clientId: 2, macAddress: MAC },
     ]);
-    store.observe(1, MAC, 1_000, 0, T0, "Govee A", lk);
-    store.observe(1, MAC, 1_400, 0, T0 + 1_000, "Govee A", lk); // +400
-    store.observe(2, MAC, 500, 0, T0, "Govee B", lk);
+    observe(store, 1, MAC, 1_000, 0, T0, "Govee A", lk);
+    observe(store, 1, MAC, 1_400, 0, T0 + 1_000, "Govee A", lk); // +400
+    observe(store, 2, MAC, 500, 0, T0, "Govee B", lk);
     expect(store.totals("1")[0].rxBytes).toBe(400);
     // Reset: new ids, MAC still flagged shared (persisted) → no adoption.
     lk = store.notePoll([{ clientId: 3, macAddress: MAC }]);
-    store.observe(3, MAC, 50, 0, T0 + 2_000, "Govee A", lk);
+    observe(store, 3, MAC, 50, 0, T0 + 2_000, "Govee A", lk);
     expect(store.totals("3")[0].rxBytes).toBe(0); // fresh, not the old 400
   });
 
@@ -245,8 +275,8 @@ describe("ClientTotalsStore adoption across a clientId reissue", () => {
       { clientId: 1, macAddress: MAC },
       { clientId: 2, macAddress: MAC },
     ]);
-    store.observe(1, MAC, 100, 0, T0, "Govee A", lk);
-    store.observe(2, MAC, 200, 0, T0, "Govee B", lk);
+    observe(store, 1, MAC, 100, 0, T0, "Govee A", lk);
+    observe(store, 2, MAC, 200, 0, T0, "Govee B", lk);
     expect(
       store
         .totals()
@@ -259,7 +289,7 @@ describe("ClientTotalsStore adoption across a clientId reissue", () => {
     const store = tempStore();
     store.seed(MAC, 9_000, 0, T0, "iPhone"); // seeded from history, no clientId yet
     const lk = store.notePoll([{ clientId: 111, macAddress: MAC }]);
-    store.observe(111, MAC, 3, 0, T0, "iPhone", lk); // adopts the seeded total, adds 0
+    observe(store, 111, MAC, 3, 0, T0, "iPhone", lk); // adopts the seeded total, adds 0
     expect(store.totals("111")[0].rxBytes).toBe(9_000);
   });
 });
@@ -269,8 +299,8 @@ describe("ClientTotalsStore seed / reset / remove / compact / persistence", () =
     const store = tempStore();
     store.seed(MAC, 7_000_000_000, 1_000_000_000, T0, "MacBook");
     const lk = store.notePoll([{ clientId: A, macAddress: MAC }]);
-    store.observe(A, MAC, 820_000_000, 120_000_000, T0 + 1_000, "MacBook", lk); // adopts, baseline
-    store.observe(A, MAC, 820_500_000, 120_100_000, T0 + 2_000, "MacBook", live(A)); // +500k/+100k
+    observe(store, A, MAC, 820_000_000, 120_000_000, T0 + 1_000, "MacBook", lk); // adopts, baseline
+    observe(store, A, MAC, 820_500_000, 120_100_000, T0 + 2_000, "MacBook", live(A)); // +500k/+100k
     const [total] = store.totals(String(A));
     expect(total.rxBytes).toBe(7_000_500_000);
     expect(total.txBytes).toBe(1_000_100_000);
@@ -289,8 +319,8 @@ describe("ClientTotalsStore seed / reset / remove / compact / persistence", () =
   it("seed is a no-op once any bucket already covers the MAC (double-count guard)", () => {
     const store = tempStore();
     const lk = store.notePoll([{ clientId: A, macAddress: MAC }]);
-    store.observe(A, MAC, 0, 0, T0, "A", lk);
-    store.observe(A, MAC, 1_000, 0, T0 + 1_000, "A", live(A)); // +1000, clientId-keyed
+    observe(store, A, MAC, 0, 0, T0, "A", lk);
+    observe(store, A, MAC, 1_000, 0, T0 + 1_000, "A", live(A)); // +1000, clientId-keyed
     expect(store.seed(MAC, 9_999, 9_999, T0, "A")).toBe(false); // MAC already covered
     expect(store.totals(String(A))[0].rxBytes).toBe(1_000);
     expect(store.totals()).toHaveLength(1);
@@ -298,12 +328,12 @@ describe("ClientTotalsStore seed / reset / remove / compact / persistence", () =
 
   it("reset zeros the total but keeps it counting forward, keyed by clientId", () => {
     const store = tempStore();
-    store.observe(A, MAC, 1_000, 0, T0, "A", live(A)); // baseline
-    store.observe(A, MAC, 6_000, 0, T0 + 1_000, "A", live(A)); // +5000
+    observe(store, A, MAC, 1_000, 0, T0, "A", live(A)); // baseline
+    observe(store, A, MAC, 6_000, 0, T0 + 1_000, "A", live(A)); // +5000
     expect(store.reset(String(A), T0 + 1_500)).toBe(true);
     expect(store.totals(String(A))[0].rxBytes).toBe(0);
     expect(store.totals(String(A))[0].sinceMs).toBe(T0 + 1_500);
-    store.observe(A, MAC, 6_400, 0, T0 + 2_000, "A", live(A)); // +400 against live counter
+    observe(store, A, MAC, 6_400, 0, T0 + 2_000, "A", live(A)); // +400 against live counter
     expect(store.totals(String(A))[0].rxBytes).toBe(400);
   });
 
@@ -313,8 +343,8 @@ describe("ClientTotalsStore seed / reset / remove / compact / persistence", () =
 
   it("remove deletes one device by clientId; an active one recounts next poll", () => {
     const store = tempStore();
-    store.observe(A, MAC, 0, 0, T0, "A", live(A));
-    store.observe(A, MAC, 5_000, 0, T0 + 1_000, "A", live(A));
+    observe(store, A, MAC, 0, 0, T0, "A", live(A));
+    observe(store, A, MAC, 5_000, 0, T0 + 1_000, "A", live(A));
     expect(store.remove(String(A))).toBe(true);
     expect(store.totals(String(A))).toHaveLength(0);
   });
@@ -323,9 +353,9 @@ describe("ClientTotalsStore seed / reset / remove / compact / persistence", () =
     const store = tempStore();
     const gone = new Date(2025, 11, 20).getTime(); // Dec 2025 — beyond six months
     const away = new Date(2026, 4, 20).getTime(); // May — inside the window
-    store.observe(999, "old:mac", 0, 0, gone, "old", live(999));
-    store.observe(998, "away:mac", 0, 0, away, "away", live(998));
-    store.observe(A, MAC, 0, 0, T0, "A", live(A));
+    observe(store, 999, "old:mac", 0, 0, gone, "old", live(999));
+    observe(store, 998, "away:mac", 0, 0, away, "away", live(998));
+    observe(store, A, MAC, 0, 0, T0, "A", live(A));
     expect(store.compact(T0)).toBe(1);
     expect(store.totals("999")).toHaveLength(0);
     // A device seen within the window keeps its record, and the months with it.
@@ -340,10 +370,10 @@ describe("ClientTotalsStore seed / reset / remove / compact / persistence", () =
       { clientId: 1, macAddress: MAC },
       { clientId: 2, macAddress: MAC },
     ]);
-    first.observe(1, MAC, 0, 0, T0, "A", lk);
-    first.observe(1, MAC, 300, 0, T0 + 1_000, "A", lk); // A +300
-    first.observe(2, MAC, 0, 0, T0, "B", lk);
-    first.observe(2, MAC, 100, 0, T0 + 1_000, "B", lk); // B +100
+    observe(first, 1, MAC, 0, 0, T0, "A", lk);
+    observe(first, 1, MAC, 300, 0, T0 + 1_000, "A", lk); // A +300
+    observe(first, 2, MAC, 0, 0, T0, "B", lk);
+    observe(first, 2, MAC, 100, 0, T0 + 1_000, "B", lk); // B +100
     first.snapshot();
 
     const reopened = new ClientTotalsStore(path);
@@ -351,17 +381,17 @@ describe("ClientTotalsStore seed / reset / remove / compact / persistence", () =
     expect(reopened.totals("2")[0].rxBytes).toBe(100);
     // Shared flag survived: a new clientId on this OUI must NOT adopt.
     const lk2 = reopened.notePoll([{ clientId: 9, macAddress: MAC }]);
-    reopened.observe(9, MAC, 50, 0, T0 + 2_000, "A", lk2);
+    observe(reopened, 9, MAC, 50, 0, T0 + 2_000, "A", lk2);
     expect(reopened.totals("9")[0].rxBytes).toBe(0);
   });
 
   it("carries the counter baseline across a restart, so a fast one loses no delta", () => {
     const path = tempPath();
     const first = new ClientTotalsStore(path);
-    first.observe(A, MAC, 1_000, 0, T0, "A", live(A)); // baseline
+    observe(first, A, MAC, 1_000, 0, T0, "A", live(A)); // baseline
     first.snapshot();
     const reopened = new ClientTotalsStore(path);
-    reopened.observe(A, MAC, 1_200, 0, T0 + 2_000, "A", live(A)); // within gap → +200
+    observe(reopened, A, MAC, 1_200, 0, T0 + 2_000, "A", live(A)); // within gap → +200
     expect(reopened.totals(String(A))[0].rxBytes).toBe(200);
   });
 
@@ -370,8 +400,8 @@ describe("ClientTotalsStore seed / reset / remove / compact / persistence", () =
     // Ten months, each moving 1000 more bytes than the last.
     for (let month = 0; month < 10; month++) {
       const at = new Date(2026, month, 10, 12).getTime();
-      store.observe(A, MAC, 0, 0, at, "A", live(A));
-      store.observe(A, MAC, (month + 1) * 1_000, 0, at + 1_000, "A", live(A));
+      observe(store, A, MAC, 0, 0, at, "A", live(A));
+      observe(store, A, MAC, (month + 1) * 1_000, 0, at + 1_000, "A", live(A));
     }
     const [total] = store.totals(String(A));
     expect(total.months).toHaveLength(6);
@@ -383,11 +413,11 @@ describe("ClientTotalsStore seed / reset / remove / compact / persistence", () =
   it("does not file a month a device passed no traffic in", () => {
     const store = tempStore();
     const july = new Date(2026, 6, 10, 12).getTime();
-    store.observe(A, MAC, 0, 0, july, "A", live(A));
-    store.observe(A, MAC, 500, 0, july + 1_000, "A", live(A));
+    observe(store, A, MAC, 0, 0, july, "A", live(A));
+    observe(store, A, MAC, 500, 0, july + 1_000, "A", live(A));
     // Away for August and September, back in October: only July is on record.
     const october = new Date(2026, 9, 10, 12).getTime();
-    store.observe(A, MAC, 500, 0, october, "A", live(A));
+    observe(store, A, MAC, 500, 0, october, "A", live(A));
     const [total] = store.totals(String(A));
     expect(total.months).toEqual([{ periodMonth: 2026 * 12 + 6, rxBytes: 500, txBytes: 0 }]);
   });
@@ -397,9 +427,9 @@ describe("ClientTotalsStore seed / reset / remove / compact / persistence", () =
     const july = new Date(2026, 6, 10, 12).getTime();
     const august = new Date(2026, 7, 10, 12).getTime();
     for (const id of [1, 2]) {
-      store.observe(id, `m${id}:mac`, 0, 0, july, "same", live(1, 2));
-      store.observe(id, `m${id}:mac`, id * 1_000, 0, july + 1_000, "same", live(1, 2));
-      store.observe(id, `m${id}:mac`, id * 1_000, 0, august, "same", live(1, 2));
+      observe(store, id, `m${id}:mac`, 0, 0, july, "same", live(1, 2));
+      observe(store, id, `m${id}:mac`, id * 1_000, 0, july + 1_000, "same", live(1, 2));
+      observe(store, id, `m${id}:mac`, id * 1_000, 0, august, "same", live(1, 2));
     }
     expect(store.merge("1", "2")).toBe(true);
     const [total] = store.totals("2");
@@ -435,7 +465,7 @@ describe("ClientTotalsStore seed / reset / remove / compact / persistence", () =
     expect(total.rxBytes).toBe(4_000);
     expect(total.txBytes).toBe(900);
     // And the restored counters still delta against the next live reading.
-    store.observe(A, MAC, 10_500, 2_050, T0 + 1_000, "A", live(A));
+    observe(store, A, MAC, 10_500, 2_050, T0 + 1_000, "A", live(A));
     expect(store.totals(String(A))[0].rxBytes).toBe(4_500);
   });
 
@@ -465,10 +495,10 @@ describe("ClientTotalsStore.merge", () => {
   function forked(path = tempPath()): ClientTotalsStore {
     const store = new ClientTotalsStore(path);
     const idle = T0 - 36 * 3_600_000; // seen a day and a half ago
-    store.observe(OLD, OLD_MAC, 0, 0, idle, "MacBook Pro M1", live(OLD));
-    store.observe(OLD, OLD_MAC, 542_000, 44_000, idle + 1_000, "MacBook Pro M1", live(OLD));
-    store.observe(NEW, NEW_MAC, 0, 0, T0, "MacBook Pro M1", live(NEW));
-    store.observe(NEW, NEW_MAC, 48_000, 3_000, T0 + 1_000, "MacBook Pro M1", live(NEW));
+    observe(store, OLD, OLD_MAC, 0, 0, idle, "MacBook Pro M1", live(OLD));
+    observe(store, OLD, OLD_MAC, 542_000, 44_000, idle + 1_000, "MacBook Pro M1", live(OLD));
+    observe(store, NEW, NEW_MAC, 0, 0, T0, "MacBook Pro M1", live(NEW));
+    observe(store, NEW, NEW_MAC, 48_000, 3_000, T0 + 1_000, "MacBook Pro M1", live(NEW));
     return store;
   }
 
@@ -510,7 +540,7 @@ describe("ClientTotalsStore.merge", () => {
   it("keeps a merged-away identity merged when the device reappears under it", () => {
     const store = forked();
     store.merge(String(OLD), String(NEW));
-    store.observe(OLD, OLD_MAC, 600_000, 50_000, T0 + 2_000, "MacBook Pro M1", live(OLD));
+    observe(store, OLD, OLD_MAC, 600_000, 50_000, T0 + 2_000, "MacBook Pro M1", live(OLD));
     expect(store.totals(String(OLD))).toHaveLength(0);
     expect(store.mergeCandidates(T0 + 3_000)).toEqual([]);
   });
@@ -521,10 +551,10 @@ describe("ClientTotalsStore.merge", () => {
     const merged = store.totals(String(NEW))[0].rxBytes;
     // A counter well above the survivor's last reading: measured as a delta it
     // would add 900_000, but the poll after a merge may only re-baseline.
-    store.observe(NEW, NEW_MAC, 948_000, 3_000, T0 + 2_000, "MacBook Pro M1", live(NEW));
+    observe(store, NEW, NEW_MAC, 948_000, 3_000, T0 + 2_000, "MacBook Pro M1", live(NEW));
     expect(store.totals(String(NEW))[0].rxBytes).toBe(merged);
     // The one after it deltas normally against that baseline.
-    store.observe(NEW, NEW_MAC, 948_500, 3_000, T0 + 3_000, "MacBook Pro M1", live(NEW));
+    observe(store, NEW, NEW_MAC, 948_500, 3_000, T0 + 3_000, "MacBook Pro M1", live(NEW));
     expect(store.totals(String(NEW))[0].rxBytes).toBe(merged + 500);
   });
 
@@ -532,10 +562,10 @@ describe("ClientTotalsStore.merge", () => {
     const store = tempStore();
     const july = new Date(2026, 6, 20, 12, 0, 0).getTime();
     const august = new Date(2026, 7, 2, 12, 0, 0).getTime();
-    store.observe(OLD, OLD_MAC, 0, 0, july, "MacBook Pro M1", live(OLD));
-    store.observe(OLD, OLD_MAC, 542_000, 44_000, july + 1_000, "MacBook Pro M1", live(OLD));
-    store.observe(NEW, NEW_MAC, 0, 0, august, "MacBook Pro M1", live(NEW));
-    store.observe(NEW, NEW_MAC, 7_000, 500, august + 1_000, "MacBook Pro M1", live(NEW));
+    observe(store, OLD, OLD_MAC, 0, 0, july, "MacBook Pro M1", live(OLD));
+    observe(store, OLD, OLD_MAC, 542_000, 44_000, july + 1_000, "MacBook Pro M1", live(OLD));
+    observe(store, NEW, NEW_MAC, 0, 0, august, "MacBook Pro M1", live(NEW));
+    observe(store, NEW, NEW_MAC, 7_000, 500, august + 1_000, "MacBook Pro M1", live(NEW));
     const before = store.totals(String(NEW))[0].rxBytes;
     expect(before).toBe(7_000);
 
@@ -559,7 +589,7 @@ describe("ClientTotalsStore.merge", () => {
     store.merge(String(OLD), String(NEW));
     // Rotated again: a third identity, merged onto the second.
     const THIRD = 77_777;
-    store.observe(THIRD, "12:7a:14:XX:XX:XX", 0, 0, T0 + 10_000, "MacBook Pro M1", live(THIRD));
+    observe(store, THIRD, "12:7a:14:XX:XX:XX", 0, 0, T0 + 10_000, "MacBook Pro M1", live(THIRD));
     expect(store.merge(String(NEW), String(THIRD))).toBe(true);
     expect(store.resolveKey(String(OLD))).toBe(String(THIRD));
     expect(store.resolveKey(String(NEW))).toBe(String(THIRD));
@@ -580,8 +610,8 @@ describe("ClientTotalsStore.merge", () => {
     const path = tempPath();
     const first = new ClientTotalsStore(path);
     const idle = T0 - 36 * 3_600_000;
-    first.observe(OLD, OLD_MAC, 0, 0, idle, "MacBook Pro M1", live(OLD));
-    first.observe(NEW, NEW_MAC, 0, 0, T0, "MacBook Pro M1", live(NEW));
+    observe(first, OLD, OLD_MAC, 0, 0, idle, "MacBook Pro M1", live(OLD));
+    observe(first, NEW, NEW_MAC, 0, 0, T0, "MacBook Pro M1", live(NEW));
     first.merge(String(OLD), String(NEW));
     first.snapshot();
 
@@ -604,12 +634,12 @@ describe("ClientTotalsStore captiveClientId re-anchoring", () => {
 
   it("carries a total across a MAC and clientId change on a matching hash", () => {
     const store = tempStore();
-    store.observe(1, OLD_MAC, 0, 0, T0, "MacBook Pro M1", live(1), CAPTIVE);
-    store.observe(1, OLD_MAC, 5_000, 400, T0 + 1_000, "MacBook Pro M1", live(1), CAPTIVE);
+    observe(store, 1, OLD_MAC, 0, 0, T0, "MacBook Pro M1", live(1), CAPTIVE);
+    observe(store, 1, OLD_MAC, 5_000, 400, T0 + 1_000, "MacBook Pro M1", live(1), CAPTIVE);
     expect(store.totals("1")[0].rxBytes).toBe(5_000);
 
     // Rotated: new MAC, new clientId, same hash, and the old key is not live.
-    store.observe(2, NEW_MAC, 100, 10, T0 + 2_000, undefined, live(2), CAPTIVE);
+    observe(store, 2, NEW_MAC, 100, 10, T0 + 2_000, undefined, live(2), CAPTIVE);
     expect(store.totals("1")).toHaveLength(0);
     const [total] = store.totals("2");
     expect(total.rxBytes).toBe(5_000); // re-baselined, nothing invented
@@ -620,10 +650,10 @@ describe("ClientTotalsStore captiveClientId re-anchoring", () => {
 
   it("counts forward from the carried total once re-baselined", () => {
     const store = tempStore();
-    store.observe(1, OLD_MAC, 0, 0, T0, "Mac", live(1), CAPTIVE);
-    store.observe(1, OLD_MAC, 5_000, 0, T0 + 1_000, "Mac", live(1), CAPTIVE);
-    store.observe(2, NEW_MAC, 100, 0, T0 + 2_000, undefined, live(2), CAPTIVE);
-    store.observe(2, NEW_MAC, 700, 0, T0 + 3_000, undefined, live(2), CAPTIVE);
+    observe(store, 1, OLD_MAC, 0, 0, T0, "Mac", live(1), CAPTIVE);
+    observe(store, 1, OLD_MAC, 5_000, 0, T0 + 1_000, "Mac", live(1), CAPTIVE);
+    observe(store, 2, NEW_MAC, 100, 0, T0 + 2_000, undefined, live(2), CAPTIVE);
+    observe(store, 2, NEW_MAC, 700, 0, T0 + 3_000, undefined, live(2), CAPTIVE);
     expect(store.totals("2")[0].rxBytes).toBe(5_600); // 5_000 + (700 - 100)
   });
 
@@ -633,10 +663,10 @@ describe("ClientTotalsStore captiveClientId re-anchoring", () => {
       { clientId: 1, macAddress: OLD_MAC },
       { clientId: 2, macAddress: NEW_MAC },
     ]);
-    store.observe(1, OLD_MAC, 0, 0, T0, "A", lk, CAPTIVE);
-    store.observe(2, NEW_MAC, 0, 0, T0, "B", lk, CAPTIVE);
+    observe(store, 1, OLD_MAC, 0, 0, T0, "A", lk, CAPTIVE);
+    observe(store, 2, NEW_MAC, 0, 0, T0, "B", lk, CAPTIVE);
     // Both live, so a third identity on the same hash cannot claim either.
-    store.observe(3, "aa:aa:aa:XX:XX:XX", 900, 0, T0 + 1_000, undefined, live(1, 2, 3), CAPTIVE);
+    observe(store, 3, "aa:aa:aa:XX:XX:XX", 900, 0, T0 + 1_000, undefined, live(1, 2, 3), CAPTIVE);
     expect(store.totals("3")[0].rxBytes).toBe(0);
     expect(store.totals("1")).toHaveLength(1);
     expect(store.totals("2")).toHaveLength(1);
@@ -644,10 +674,10 @@ describe("ClientTotalsStore captiveClientId re-anchoring", () => {
 
   it("does not re-anchor a device whose hash the router never sent", () => {
     const store = tempStore();
-    store.observe(1, OLD_MAC, 0, 0, T0, "Mac", live(1));
-    store.observe(1, OLD_MAC, 5_000, 0, T0 + 1_000, "Mac", live(1));
+    observe(store, 1, OLD_MAC, 0, 0, T0, "Mac", live(1));
+    observe(store, 1, OLD_MAC, 5_000, 0, T0 + 1_000, "Mac", live(1));
     // No hash on either side, and the MAC changed too: nothing to anchor on.
-    store.observe(2, NEW_MAC, 100, 0, T0 + 2_000, undefined, live(2));
+    observe(store, 2, NEW_MAC, 100, 0, T0 + 2_000, undefined, live(2));
     expect(store.totals("1")).toHaveLength(1);
     expect(store.totals("2")[0].rxBytes).toBe(0);
   });
@@ -655,12 +685,12 @@ describe("ClientTotalsStore captiveClientId re-anchoring", () => {
   it("persists the hash, so a restart can still re-anchor on it", () => {
     const path = tempPath();
     const first = new ClientTotalsStore(path);
-    first.observe(1, OLD_MAC, 0, 0, T0, "Mac", live(1), CAPTIVE);
-    first.observe(1, OLD_MAC, 5_000, 0, T0 + 1_000, "Mac", live(1), CAPTIVE);
+    observe(first, 1, OLD_MAC, 0, 0, T0, "Mac", live(1), CAPTIVE);
+    observe(first, 1, OLD_MAC, 5_000, 0, T0 + 1_000, "Mac", live(1), CAPTIVE);
     first.snapshot();
 
     const reopened = new ClientTotalsStore(path);
-    reopened.observe(2, NEW_MAC, 100, 0, T0 + 2_000, undefined, live(2), CAPTIVE);
+    observe(reopened, 2, NEW_MAC, 100, 0, T0 + 2_000, undefined, live(2), CAPTIVE);
     expect(reopened.totals("2")[0].rxBytes).toBe(5_000);
     expect(reopened.resolveKey("1")).toBe("2");
   });
@@ -673,10 +703,10 @@ describe("ClientTotalsStore.mergeCandidates", () => {
 
   it("pairs an idle bucket with a newer one carrying the same user-given name", () => {
     const store = tempStore();
-    store.observe(1, OLD_MAC, 0, 0, IDLE, "MacBook Pro M1", live(1));
-    store.observe(1, OLD_MAC, 500, 60, IDLE + 1_000, "MacBook Pro M1", live(1));
-    store.observe(2, NEW_MAC, 0, 0, T0, "MacBook Pro M1", live(2));
-    store.observe(2, NEW_MAC, 40, 5, T0 + 1_000, "MacBook Pro M1", live(2));
+    observe(store, 1, OLD_MAC, 0, 0, IDLE, "MacBook Pro M1", live(1));
+    observe(store, 1, OLD_MAC, 500, 60, IDLE + 1_000, "MacBook Pro M1", live(1));
+    observe(store, 2, NEW_MAC, 0, 0, T0, "MacBook Pro M1", live(2));
+    observe(store, 2, NEW_MAC, 40, 5, T0 + 1_000, "MacBook Pro M1", live(2));
     expect(store.mergeCandidates(T0 + 1_000)).toEqual([
       {
         fromKey: "1",
@@ -696,10 +726,10 @@ describe("ClientTotalsStore.mergeCandidates", () => {
     const store = tempStore();
     const july = new Date(2026, 6, 20, 12, 0, 0).getTime();
     const august = new Date(2026, 7, 2, 12, 0, 0).getTime();
-    store.observe(1, OLD_MAC, 0, 0, july, "MacBook Pro M1", live(1));
-    store.observe(1, OLD_MAC, 500, 60, july + 1_000, "MacBook Pro M1", live(1));
-    store.observe(2, NEW_MAC, 0, 0, august, "MacBook Pro M1", live(2));
-    store.observe(2, NEW_MAC, 40, 5, august + 1_000, "MacBook Pro M1", live(2));
+    observe(store, 1, OLD_MAC, 0, 0, july, "MacBook Pro M1", live(1));
+    observe(store, 1, OLD_MAC, 500, 60, july + 1_000, "MacBook Pro M1", live(1));
+    observe(store, 2, NEW_MAC, 0, 0, august, "MacBook Pro M1", live(2));
+    observe(store, 2, NEW_MAC, 40, 5, august + 1_000, "MacBook Pro M1", live(2));
     const [candidate] = store.mergeCandidates(august + 1_000);
     expect(candidate.foldsBytes).toBe(false);
     // The survivor's own August figures, unchanged by the join.
@@ -709,10 +739,10 @@ describe("ClientTotalsStore.mergeCandidates", () => {
 
   it("states an outcome that matches what merge actually produces", () => {
     const store = tempStore();
-    store.observe(1, OLD_MAC, 0, 0, IDLE, "MacBook Pro M1", live(1));
-    store.observe(1, OLD_MAC, 500, 60, IDLE + 1_000, "MacBook Pro M1", live(1));
-    store.observe(2, NEW_MAC, 0, 0, T0, "MacBook Pro M1", live(2));
-    store.observe(2, NEW_MAC, 40, 5, T0 + 1_000, "MacBook Pro M1", live(2));
+    observe(store, 1, OLD_MAC, 0, 0, IDLE, "MacBook Pro M1", live(1));
+    observe(store, 1, OLD_MAC, 500, 60, IDLE + 1_000, "MacBook Pro M1", live(1));
+    observe(store, 2, NEW_MAC, 0, 0, T0, "MacBook Pro M1", live(2));
+    observe(store, 2, NEW_MAC, 40, 5, T0 + 1_000, "MacBook Pro M1", live(2));
     const [candidate] = store.mergeCandidates(T0 + 1_000);
     store.merge(candidate.fromKey, candidate.toKey);
     const [total] = store.totals(candidate.toKey);
@@ -722,24 +752,24 @@ describe("ClientTotalsStore.mergeCandidates", () => {
 
   it("proposes nothing for buckets with no name — absent is not evidence", () => {
     const store = tempStore();
-    store.observe(1, OLD_MAC, 0, 0, IDLE, undefined, live(1));
-    store.observe(2, NEW_MAC, 0, 0, T0, undefined, live(2));
-    store.observe(3, "aa:aa:aa:XX:XX:XX", 0, 0, T0, "   ", live(3));
+    observe(store, 1, OLD_MAC, 0, 0, IDLE, undefined, live(1));
+    observe(store, 2, NEW_MAC, 0, 0, T0, undefined, live(2));
+    observe(store, 3, "aa:aa:aa:XX:XX:XX", 0, 0, T0, "   ", live(3));
     expect(store.mergeCandidates(T0)).toEqual([]);
   });
 
   it("proposes nothing while both buckets are still being polled", () => {
     const store = tempStore();
-    store.observe(1, OLD_MAC, 0, 0, T0 - 1_000, "MacBook Pro M1", live(1));
-    store.observe(2, NEW_MAC, 0, 0, T0, "MacBook Pro M1", live(2));
+    observe(store, 1, OLD_MAC, 0, 0, T0 - 1_000, "MacBook Pro M1", live(1));
+    observe(store, 2, NEW_MAC, 0, 0, T0, "MacBook Pro M1", live(2));
     expect(store.mergeCandidates(T0)).toEqual([]);
   });
 
   it("proposes both when two idle buckets share a live bucket's name", () => {
     const store = tempStore();
-    store.observe(1, OLD_MAC, 0, 0, IDLE, "MacBook Pro M1", live(1));
-    store.observe(2, "aa:aa:aa:XX:XX:XX", 0, 0, IDLE + 1_000, "macbook pro m1", live(2));
-    store.observe(3, NEW_MAC, 0, 0, T0, "MacBook Pro M1", live(3));
+    observe(store, 1, OLD_MAC, 0, 0, IDLE, "MacBook Pro M1", live(1));
+    observe(store, 2, "aa:aa:aa:XX:XX:XX", 0, 0, IDLE + 1_000, "macbook pro m1", live(2));
+    observe(store, 3, NEW_MAC, 0, 0, T0, "MacBook Pro M1", live(3));
     const pairs = store.mergeCandidates(T0).map((c) => `${c.fromKey}->${c.toKey}`);
     expect(pairs).toContain("1->3");
     expect(pairs).toContain("2->3");
@@ -747,8 +777,8 @@ describe("ClientTotalsStore.mergeCandidates", () => {
 
   it("stops proposing a pair once it has been merged", () => {
     const store = tempStore();
-    store.observe(1, OLD_MAC, 0, 0, IDLE, "MacBook Pro M1", live(1));
-    store.observe(2, NEW_MAC, 0, 0, T0, "MacBook Pro M1", live(2));
+    observe(store, 1, OLD_MAC, 0, 0, IDLE, "MacBook Pro M1", live(1));
+    observe(store, 2, NEW_MAC, 0, 0, T0, "MacBook Pro M1", live(2));
     store.merge("1", "2");
     expect(store.mergeCandidates(T0)).toEqual([]);
   });
@@ -764,8 +794,8 @@ describe("ClientTotalsStore.rejectMerge", () => {
 
   function paired(): ClientTotalsStore {
     const store = tempStore();
-    store.observe(1, OLD_MAC, 0, 0, IDLE, "Floor Lamp", live(1));
-    store.observe(2, NEW_MAC, 0, 0, T0, "Floor Lamp", live(2));
+    observe(store, 1, OLD_MAC, 0, 0, IDLE, "Floor Lamp", live(1));
+    observe(store, 2, NEW_MAC, 0, 0, T0, "Floor Lamp", live(2));
     return store;
   }
 
@@ -792,8 +822,8 @@ describe("ClientTotalsStore.rejectMerge", () => {
   it("survives a restart, so the question is asked once", () => {
     const path = tempPath();
     const first = new ClientTotalsStore(path);
-    first.observe(1, OLD_MAC, 0, 0, IDLE, "Floor Lamp", live(1));
-    first.observe(2, NEW_MAC, 0, 0, T0, "Floor Lamp", live(2));
+    observe(first, 1, OLD_MAC, 0, 0, IDLE, "Floor Lamp", live(1));
+    observe(first, 2, NEW_MAC, 0, 0, T0, "Floor Lamp", live(2));
     first.rejectMerge("1", "2");
     first.snapshot();
     expect(new ClientTotalsStore(path).mergeCandidates(T0)).toEqual([]);
@@ -801,11 +831,11 @@ describe("ClientTotalsStore.rejectMerge", () => {
 
   it("still applies after one side is merged onto a newer identity", () => {
     const store = tempStore();
-    store.observe(1, OLD_MAC, 0, 0, IDLE, "Floor Lamp", live(1));
-    store.observe(2, NEW_MAC, 0, 0, IDLE + 1_000, "Floor Lamp", live(2));
+    observe(store, 1, OLD_MAC, 0, 0, IDLE, "Floor Lamp", live(1));
+    observe(store, 2, NEW_MAC, 0, 0, IDLE + 1_000, "Floor Lamp", live(2));
     store.rejectMerge("1", "2");
     // Bucket 2's device rotates; its total is merged forward onto key 3.
-    store.observe(3, "12:7a:14:XX:XX:XX", 0, 0, T0, "Floor Lamp", live(3));
+    observe(store, 3, "12:7a:14:XX:XX:XX", 0, 0, T0, "Floor Lamp", live(3));
     expect(store.merge("2", "3")).toBe(true);
     // 1 vs 3 is the same pair of devices as 1 vs 2, so the answer still holds.
     expect(store.mergeCandidates(T0)).toEqual([]);
@@ -818,7 +848,7 @@ describe("ClientTotalsStore.rejectMerge", () => {
     expect(store.totals("2")).toHaveLength(1);
     expect(store.totals("1")).toHaveLength(0);
     // The retired rejection is not resurrected for a later pair on that key.
-    store.observe(3, "aa:aa:aa:XX:XX:XX", 0, 0, IDLE, "Floor Lamp", live(3));
+    observe(store, 3, "aa:aa:aa:XX:XX:XX", 0, 0, IDLE, "Floor Lamp", live(3));
     expect(store.mergeCandidates(T0).map((c) => `${c.fromKey}->${c.toKey}`)).toContain("3->2");
   });
 
@@ -832,7 +862,7 @@ describe("ClientTotalsStore.rejectMerge", () => {
   it("refuses keys that name no bucket, so nothing junk is persisted", () => {
     const path = tempPath();
     const store = new ClientTotalsStore(path);
-    store.observe(1, OLD_MAC, 0, 0, IDLE, "Floor Lamp", live(1));
+    observe(store, 1, OLD_MAC, 0, 0, IDLE, "Floor Lamp", live(1));
     expect(store.rejectMerge("nope", "alsonope")).toBe(false);
     expect(store.rejectMerge("1", "alsonope")).toBe(false);
     expect(store.rejectMerge("alsonope", "1")).toBe(false);

@@ -1,9 +1,8 @@
 // Per-minute energy + traffic buckets folded from per-second telemetry samples.
-// Pure and IO-free, so every host shares one definition of a minute's total:
-// the collector folds a poll's samples before appending them to disk, and the
-// extension folds each cursor-gated drain before an additive upsert into
-// IndexedDB. Both must agree on what a minute holds, or their histories diverge.
+// Pure and IO-free: the recorder folds each poll's samples here before writing
+// them to disk.
 
+import { startOfMonth, startOfYear, toEpochSec } from "./calendar";
 import type { TelemetrySample } from "./telemetry";
 
 export interface MinuteBucket {
@@ -71,18 +70,12 @@ export interface MonthBucket {
 
 /** Local start of the current calendar year, epoch seconds. */
 export function startOfYearSec(now: Date): number {
-  const date = new Date(now);
-  date.setHours(0, 0, 0, 0);
-  date.setMonth(0, 1);
-  return Math.floor(date.getTime() / 1000);
+  return toEpochSec(startOfYear(now.getTime()));
 }
 
 /** Local start of the calendar month a minute falls in, epoch seconds. */
 export function monthKeyOf(minuteSec: number): number {
-  const date = new Date(minuteSec * 1000);
-  date.setHours(0, 0, 0, 0);
-  date.setDate(1);
-  return Math.floor(date.getTime() / 1000);
+  return toEpochSec(startOfMonth(minuteSec * 1000));
 }
 
 /** Sum a month's running total with a freshly folded delta for the same month —

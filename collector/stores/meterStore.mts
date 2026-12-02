@@ -2,7 +2,7 @@
 // behind it.
 //
 // The arithmetic — cycle boundaries, anchors, when a limit is reached — is
-// evaluateMeters in core/dataMeter, shared with the extension. This adds what a
+// evaluateMeters in core/dataMeter. This adds what a
 // process that stays up can offer it: the rules held in memory so the 200 ms
 // poll reads no disk, written back only when one moves, and each rule's key
 // resolved through the odometer so a reissued identity keeps its rule.

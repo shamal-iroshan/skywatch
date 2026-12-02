@@ -1,5 +1,34 @@
 import { describe, expect, it } from "vitest";
 import { ClientTotalsCore, VERSION, type Snapshot, type TotalState } from "./clientTotals";
+import type { CounterReading } from "./clientTotals";
+
+/** Positional shorthand for observe(), to keep the many calls below compact. */
+function observe(
+  target: { observe(reading: CounterReading): void },
+  clientId: number | undefined,
+  macAddress: string,
+  rxBytes: number,
+  txBytes: number,
+  atMs: number,
+  name: string | undefined,
+  liveKeys: Set<string>,
+  captiveClientId?: string,
+  selfTraffic?: { receivedBytes: number; sentBytes: number },
+  ipAddress?: string,
+): void {
+  target.observe({
+    clientId,
+    macAddress,
+    rxBytes,
+    txBytes,
+    atMs,
+    name,
+    liveKeys,
+    captiveClientId,
+    selfTraffic,
+    ipAddress,
+  });
+}
 
 const MAC = "60:74:f4:11:22:33";
 const CLIENT_ID = 4242;
@@ -18,7 +47,7 @@ function read(
   selfTraffic?: { receivedBytes: number; sentBytes: number },
 ): void {
   const liveKeys = core.notePoll([{ clientId: CLIENT_ID, macAddress: MAC }]);
-  core.observe(CLIENT_ID, MAC, rxBytes, 0, atMs, "Laptop", liveKeys, undefined, selfTraffic);
+  observe(core, CLIENT_ID, MAC, rxBytes, 0, atMs, "Laptop", liveKeys, undefined, selfTraffic);
 }
 
 function monthlyRx(core: ClientTotalsCore): number {
@@ -114,13 +143,13 @@ describe("ClientTotalsCore self-traffic", () => {
     const NEW_ID = 222;
 
     let liveKeys = core.notePoll([{ clientId: OLD_ID, macAddress: MAC }]);
-    core.observe(OLD_ID, MAC, 1_000, 0, T0, "Laptop", liveKeys);
+    observe(core, OLD_ID, MAC, 1_000, 0, T0, "Laptop", liveKeys);
     liveKeys = core.notePoll([{ clientId: OLD_ID, macAddress: MAC }]);
-    core.observe(OLD_ID, MAC, 4_000, 0, T0 + 200, "Laptop", liveKeys);
+    observe(core, OLD_ID, MAC, 4_000, 0, T0 + 200, "Laptop", liveKeys);
 
     // A new id on the same unshared MAC adopts the now-idle bucket.
     liveKeys = core.notePoll([{ clientId: NEW_ID, macAddress: MAC }]);
-    core.observe(NEW_ID, MAC, 9_000, 0, T0 + 400, "Laptop", liveKeys);
+    observe(core, NEW_ID, MAC, 9_000, 0, T0 + 400, "Laptop", liveKeys);
 
     // The old id reports again, which observe treats as evidence against the
     // adoption and records under the old key.
@@ -128,8 +157,8 @@ describe("ClientTotalsCore self-traffic", () => {
       { clientId: OLD_ID, macAddress: MAC },
       { clientId: NEW_ID, macAddress: MAC },
     ]);
-    core.observe(OLD_ID, MAC, 500, 0, T0 + 600, "Laptop", liveKeys);
-    core.observe(NEW_ID, MAC, 12_000, 0, T0 + 600, "Laptop", liveKeys);
+    observe(core, OLD_ID, MAC, 500, 0, T0 + 600, "Laptop", liveKeys);
+    observe(core, NEW_ID, MAC, 12_000, 0, T0 + 600, "Laptop", liveKeys);
 
     const oldCounters = core.correctedCounters(OLD_ID, MAC);
     const newCounters = core.correctedCounters(NEW_ID, MAC);
@@ -140,9 +169,9 @@ describe("ClientTotalsCore self-traffic", () => {
   it("keeps the two directions on separate debts", () => {
     const core = new ClientTotalsCore();
     let liveKeys = core.notePoll([{ clientId: CLIENT_ID, macAddress: MAC }]);
-    core.observe(CLIENT_ID, MAC, 1_000, 1_000, T0, "Laptop", liveKeys);
+    observe(core, CLIENT_ID, MAC, 1_000, 1_000, T0, "Laptop", liveKeys);
     liveKeys = core.notePoll([{ clientId: CLIENT_ID, macAddress: MAC }]);
-    core.observe(CLIENT_ID, MAC, 3_000, 3_000, T0 + 200, "Laptop", liveKeys, undefined, {
+    observe(core, CLIENT_ID, MAC, 3_000, 3_000, T0 + 200, "Laptop", liveKeys, undefined, {
       receivedBytes: 500,
       sentBytes: 0,
     });
@@ -156,7 +185,8 @@ describe("ClientTotalsCore IP address", () => {
   it("keeps the latest address the router reported and serves it with the totals", () => {
     const core = new ClientTotalsCore();
     const liveKeys = core.notePoll([{ clientId: CLIENT_ID, macAddress: MAC }]);
-    core.observe(
+    observe(
+      core,
       CLIENT_ID,
       MAC,
       0,
@@ -168,7 +198,8 @@ describe("ClientTotalsCore IP address", () => {
       undefined,
       "192.168.1.20",
     );
-    core.observe(
+    observe(
+      core,
       CLIENT_ID,
       MAC,
       10,
@@ -186,7 +217,8 @@ describe("ClientTotalsCore IP address", () => {
   it("keeps the last known address when a poll arrives without one", () => {
     const core = new ClientTotalsCore();
     const liveKeys = core.notePoll([{ clientId: CLIENT_ID, macAddress: MAC }]);
-    core.observe(
+    observe(
+      core,
       CLIENT_ID,
       MAC,
       0,
@@ -198,7 +230,7 @@ describe("ClientTotalsCore IP address", () => {
       undefined,
       "192.168.1.20",
     );
-    core.observe(CLIENT_ID, MAC, 10, 0, T0 + 1_000, undefined, liveKeys);
+    observe(core, CLIENT_ID, MAC, 10, 0, T0 + 1_000, undefined, liveKeys);
     expect(core.totals()[0].ipAddress).toBe("192.168.1.20");
   });
 });

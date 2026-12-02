@@ -1,10 +1,5 @@
-// The desktop odometer: the shared core with an on-disk snapshot behind it.
-//
-// All the accounting — reset-aware deltas, clientId keying, monthly buckets,
-// re-anchoring across a factory reset — lives in ClientTotalsCore, shared with
-// the extension's IndexedDB-backed recorder. This adds only the fs persistence:
-// restore the snapshot at startup, write it back on snapshot(). The default
-// MAX_GAP window (a ~1 Hz recorder's ceiling) is right for the historian's poll.
+// The recorder's usage odometer: ClientTotalsCore (core/clientTotals.ts) with
+// its snapshot saved to and restored from a JSON file.
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";

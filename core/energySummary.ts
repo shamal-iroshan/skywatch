@@ -1,12 +1,13 @@
 // Rolling energy/traffic totals over per-minute buckets, grouped into bars.
 //
 // Pure over the buckets it is handed: the caller fetches the minutes for the
-// range (the historian from its ndjson store plus the in-progress minute; the
-// extension from IndexedDB) and this folds them into per-bar and whole-range
+// range (the recorder's minute store plus the in-progress minute) and this folds
+// them into per-bar and whole-range
 // totals. One summary serves both /api/energy (kWh) and /api/usage (GB) — energy
 // and traffic ride the same buckets.
 
-import { type MinuteBucket } from "./energyBuckets";
+import { startOfDay, toEpochSec } from "./calendar";
+import { startOfYearSec, type MinuteBucket } from "./energyBuckets";
 
 export type Range = "1h" | "6h" | "12h" | "today" | "day" | "week" | "month";
 
@@ -16,29 +17,15 @@ function hoursBackSec(now: Date, hours: number): number {
   return Math.floor(now.getTime() / 1000) - hours * 3_600;
 }
 
-/** Local midnight `daysBack` days ago (system timezone), epoch seconds. */
+/** Local midnight `daysBack` days ago, epoch seconds. */
 function startOfDaySec(now: Date, daysBack: number): number {
-  const date = new Date(now);
-  date.setHours(0, 0, 0, 0);
-  date.setDate(date.getDate() - daysBack);
-  return Math.floor(date.getTime() / 1000);
+  return toEpochSec(startOfDay(now.getTime(), daysBack));
 }
 
-/** Local Monday-00:00 of the week `weeksBack` weeks ago, epoch seconds. */
+/** Local Monday 00:00 of the week `weeksBack` weeks ago, epoch seconds. */
 function startOfWeekSec(now: Date, weeksBack: number): number {
-  const date = new Date(now);
-  date.setHours(0, 0, 0, 0);
-  const mondayOffset = (date.getDay() + 6) % 7; // Sun=6 … Mon=0
-  date.setDate(date.getDate() - mondayOffset - weeksBack * 7);
-  return Math.floor(date.getTime() / 1000);
-}
-
-/** Local start of the current calendar year, epoch seconds. */
-function startOfYearSec(now: Date): number {
-  const date = new Date(now);
-  date.setHours(0, 0, 0, 0);
-  date.setMonth(0, 1);
-  return Math.floor(date.getTime() / 1000);
+  const mondayOffset = (now.getDay() + 6) % 7; // Mon=0 … Sun=6
+  return toEpochSec(startOfDay(now.getTime(), mondayOffset + weeksBack * 7));
 }
 
 /** How a range's minute buckets are grouped into bars. Shared with the

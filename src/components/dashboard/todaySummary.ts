@@ -3,6 +3,7 @@
 // the same rows as the events log (dish events plus the recorder's reports), and
 // counting only what that log rates as an outage, so the two never disagree.
 
+import { startOfDay } from "@core/calendar";
 import type { OutageEvent } from "@core/telemetry";
 import { assignReports, type OutageReport } from "@core/postmortem";
 import { eventDetailKind } from "../alerts/eventDetail";
@@ -15,9 +16,7 @@ export interface TodaySummary {
 }
 
 export function startOfLocalDayMs(nowMs: number): number {
-  const day = new Date(nowMs);
-  day.setHours(0, 0, 0, 0);
-  return day.getTime();
+  return startOfDay(nowMs);
 }
 
 export function summarizeToday(

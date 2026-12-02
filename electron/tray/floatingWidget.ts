@@ -1,6 +1,6 @@
-// Windows throughput widget — a frameless, always-on-top, draggable pill that
+// Windows floating throughput widget — a frameless, always-on-top, draggable pill that
 // shows live ↓/↑ rates. Position is persisted between runs and clamped to the
-// visible desktop. Data feed and preferences live in main.ts.
+// visible desktop. Fed by tray/readout.ts.
 
 import { app, BrowserWindow, screen } from "electron";
 import { join } from "node:path";

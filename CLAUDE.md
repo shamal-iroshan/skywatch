@@ -31,8 +31,10 @@ a clean rebrand:
 - `collector/` the "historian" recorder (runs inside the app; standalone via `npm run historian`).
   Entry `historian.mts`; `devices/` (dish/router calls), `recording/` (polls), `meters/`
   (data allowances), `http/api.mts` (routes), `stores/` (files). See `collector/README.md`.
-- `electron/` desktop shell: window, tray/menu-bar throughput, notifications, login item,
-  `app://` protocol, keychain-backed Starlink session, preload bridge.
+- `electron/` desktop shell. `main.ts` is start-up only; `window.ts`, `tray/` (`tray.ts` menu,
+  `readout.ts` throughput, `floatingWidget.ts`, `rateFormat.ts`), `notifications.ts`,
+  `hostIpc.ts` (identity, links, router address, updates, account bridge), `crashGuard.ts`,
+  `paths.ts`, plus login item, `app://` protocol, keychain-backed session, preload bridge.
 - `cloud/` optional starlink.com account client. `dev/` Vite dev proxies.
 - `build/` icon sources and rasters. `scripts/` icon + packaging helpers.
 - `site/` the static download page (plain HTML/CSS/JS, no build step).
@@ -128,14 +130,14 @@ The router has rebooted under polling load. Reuse the existing status feed.
   menu-bar icon via `Tray.setTitle`. Windows and Linux show just the app icon in the tray
   (an in-icon pixel-font readout shipped in 1.0.2–1.1.0 and was removed as buggy; don't
   bring it back). The tray tooltip never changes while the tray menu is open
-  (`trayMenuOpen`, set by the menu's `menu-will-show`/`menu-will-close`, 60 s safety);
+  (`menuOpen` in `tray/tray.ts`, set by the menu's `menu-will-show`/`menu-will-close`, 60 s safety);
   Linux keeps the tooltip fixed at "Skywatch" (GNOME shows none anyway).
-- Windows also keeps the old floating pill (`throughputWidget.ts`) as an opt-in pref
+- Windows also keeps the old floating pill (`tray/floatingWidget.ts`) as an opt-in pref
   `throughputWidget`. `trayReadoutMigrated` carried an old Windows "on" over to it.
 - Windows hides new tray icons in the overflow (^) by default; users must pin it.
 - Tray menu: macOS/Windows pop it up on right-click (`popUpContextMenu`). Linux
   (AppIndicator, e.g. Ubuntu) never emits click/right-click, so there the menu is attached
-  with `setContextMenu` (`setTrayMenu`), and `syncLinuxTrayMenu()` must be called after
+  with `setContextMenu` (`setTrayMenu` in `tray/tray.ts`), and `syncLinuxTrayMenu()` must be called after
   changing any item (tick, label, visibility) or Linux keeps showing the old state.
   Before 1.0.2 the Linux tray had no menu at all.
 

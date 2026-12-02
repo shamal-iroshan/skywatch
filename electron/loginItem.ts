@@ -9,7 +9,7 @@
 import { app } from "electron";
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { autostartFile, desktopEntry, HIDDEN_FLAG, launchCommand } from "./loginItemEntry";
 
 function linuxEntryPath(): string {
@@ -70,4 +70,26 @@ export function setLoginItem(enabled: boolean): boolean {
 export function openedAtLogin(): boolean {
   if (process.platform === "darwin") return app.getLoginItemSettings().wasOpenedAtLogin;
   return process.argv.includes(HIDDEN_FLAG);
+}
+
+/**
+ * On the first packaged run, turn start-at-login on: the recorder only catches
+ * outages while it runs. A dev run must not leave a login item pointing at
+ * node_modules/electron, so there it only removes one.
+ */
+export function applyFirstRunLoginItem(): void {
+  if (!app.isPackaged) {
+    // macOS refuses changes for a non-bundled app; only clear an existing one.
+    if (loginItemEnabled()) setLoginItem(false);
+    return;
+  }
+  const marker = join(app.getPath("userData"), ".setup-done");
+  if (existsSync(marker)) return;
+  // Not marked done if it failed, so it is tried again next launch.
+  if (!setLoginItem(true)) return;
+  try {
+    writeFileSync(marker, new Date().toISOString());
+  } catch {
+    // Then the default is just offered again next launch.
+  }
 }

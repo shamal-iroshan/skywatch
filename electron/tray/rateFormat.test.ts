@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatMenuBarRate, formatSpacedRate } from "./menuBarThroughput";
+import { formatMenuBarRate, formatSpacedRate } from "./rateFormat";
 
 describe("formatMenuBarRate", () => {
   it("shows Kb/s below 1 Mbps, rounded to whole K", () => {

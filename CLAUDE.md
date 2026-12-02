@@ -14,7 +14,9 @@ backend, no account, no telemetry. Owner: Shamal Iroshan (GitHub `shamal-iroshan
 Skywatch began as a copy of **Dishylink** (MIT, © 2026 daveyhert). The owner asked for
 a clean rebrand:
 
-- `LICENSE` must stay **verbatim** (MIT requires the original copyright notice).
+- `LICENSE` keeps the original MIT text and daveyhert's copyright line **verbatim**
+  (MIT requires it in every copy); the owner's own copyright line sits above it. The
+  installers ship it too (`extraResources` in `electron-builder.yml`).
 - Do **not** reintroduce "Dishylink", the old author, their donation links, Jobmate,
   store-review or "what's new" prompts anywhere else. The only allowed mention is the
   small "Inspired by Dishylink" line in the sidebar support popover

@@ -1,4 +1,4 @@
-# Unsigned Mac build. The renderer (dist/) and the fully bundled main + preload +
+# Unsigned macOS, Windows and Linux builds. The renderer (dist/) and the fully bundled main + preload +
 # historian (dist-electron/) are self-contained — every third-party dependency is
 # inlined at build time, so no node_modules ships. Developer ID signing needs a
 # paid Apple account, which this project doesn't have; identity:null tells
@@ -18,8 +18,9 @@ directories:
   buildResources: build
 
 # No `publish` block: this is a personal build with no release feed, so the
-# update check in electron/updater.ts finds no app-update.yml and stays quiet.
-# To ship updates from your own GitHub releases, add
+# app never self-updates. electron/updateCheck.ts only asks GitHub whether a
+# newer release exists and points the user at the download page.
+# To add automatic updates from your own GitHub releases, add
 #   publish: { provider: github, owner: <you>, repo: <repo> }
 # and build with --publish always.
 
@@ -40,6 +41,12 @@ files:
   - build/trayTemplateOutline@2x.png
   - package.json
   - "!node_modules/**/*"
+
+# The MIT licence (with the original Dishylink copyright) has to travel with every
+# copy of the app, installers included. It lands in the app's resources folder
+# (Contents/Resources on macOS, resources/ on Windows and Linux).
+extraResources:
+  - LICENSE
 
 # Two per-arch DMGs rather than one universal build. Without an explicit arch list
 # electron-builder packages only the host arch, and an arm64-only app will not

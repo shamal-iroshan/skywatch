@@ -1,14 +1,18 @@
+// A time-of-day control: a pill showing the time that opens a dial of hour and
+// minute steppers (with AM/PM unless the locale uses a 24-hour clock). Digits
+// can also be clicked and typed.
+
 import { useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { formatLocalMinutes } from "./sleepSchedule";
+import { formatLocalMinutes, MINUTES_PER_DAY } from "./sleepSchedule";
 import { triggerClass } from "./settingsChrome";
 import { use24HourClock, useTimeLocale } from "../../hooks/useTimeLocale";
 
-const DAY_MINUTES = 1440;
-const wrap = (minutes: number): number => ((minutes % DAY_MINUTES) + DAY_MINUTES) % DAY_MINUTES;
+const wrap = (minutes: number): number =>
+  ((minutes % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
 
 const stepBtnClass =
   "grid h-3 w-6 place-items-center rounded-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground cursor-pointer active:scale-90";
@@ -131,120 +135,40 @@ function TimeDial({ minutes, onChange }: { minutes: number; onChange: (minutes: 
     if (wantPM !== isPM) onChange(wrap(minutes + 12 * 60));
   };
 
-  const { t } = useTranslation();
-  const [editingHour, setEditingHour] = useState(false);
-  const [editingMinute, setEditingMinute] = useState(false);
-  const [hourInput, setHourInput] = useState("");
-  const [minuteInput, setMinuteInput] = useState("");
-  const hourInputRef = useRef<HTMLInputElement>(null);
-  const minuteInputRef = useRef<HTMLInputElement>(null);
-
-  const startEditHour = () => {
-    setHourInput(String(shownHour));
-    setEditingHour(true);
-    requestAnimationFrame(() => hourInputRef.current?.select());
-  };
-  const commitHour = () => {
-    const typed = parseInt(hourInput, 10);
-    if (twentyFourHour) {
-      if (!Number.isNaN(typed) && typed >= 0 && typed <= 23) onChange(typed * 60 + minute);
-    } else if (!Number.isNaN(typed) && typed >= 1 && typed <= 12) {
-      const nextHour24 = isPM ? (typed === 12 ? 12 : typed + 12) : typed === 12 ? 0 : typed;
-      onChange(nextHour24 * 60 + minute);
-    }
-    setEditingHour(false);
-  };
-  const startEditMinute = () => {
-    setMinuteInput(String(minute).padStart(2, "0"));
-    setEditingMinute(true);
-    requestAnimationFrame(() => minuteInputRef.current?.select());
-  };
-  const commitMinute = () => {
-    const typed = parseInt(minuteInput, 10);
-    if (!Number.isNaN(typed) && typed >= 0 && typed <= 59) onChange(hour24 * 60 + typed);
-    setEditingMinute(false);
-  };
-
-  const digitInputClass = cn(
-    digitClass,
-    "w-8 rounded-sm bg-transparent text-center outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none",
-  );
+  const hour12to24 = (hour: number) =>
+    isPM ? (hour === 12 ? 12 : hour + 12) : hour === 12 ? 0 : hour;
 
   return (
     <div className='flex items-center justify-center gap-1.5'>
-      <TimeStepper
+      <DigitField
         unit='hour'
         onUp={() => stepHour(1)}
         onDown={() => stepHour(-1)}
-        editing={editingHour}
+        editText={String(shownHour)}
+        min={twentyFourHour ? 0 : 1}
+        max={twentyFourHour ? 23 : 12}
+        onCommit={(typed) => onChange((twentyFourHour ? typed : hour12to24(typed)) * 60 + minute)}
       >
-        {editingHour ? (
-          <input
-            ref={hourInputRef}
-            type='number'
-            min={twentyFourHour ? 0 : 1}
-            max={twentyFourHour ? 23 : 12}
-            value={hourInput}
-            onChange={(event) => setHourInput(event.target.value)}
-            onBlur={commitHour}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") commitHour();
-              if (event.key === "Escape") setEditingHour(false);
-            }}
-            onFocus={(event) => event.target.select()}
-            className={digitInputClass}
-          />
-        ) : (
-          <button
-            type='button'
-            onClick={startEditHour}
-            title={t("time.clickToType")}
-            className='grid w-8 cursor-text place-items-center rounded-sm transition-colors hover:bg-accent'
-          >
-            <TwoDigit
-              value={shownHour}
-              tensSequence={twentyFourHour ? HOUR_TENS_24 : HOUR_TENS}
-              onesSequence={HOUR_ONES}
-            />
-          </button>
-        )}
-      </TimeStepper>
+        <TwoDigit
+          value={shownHour}
+          tensSequence={twentyFourHour ? HOUR_TENS_24 : HOUR_TENS}
+          onesSequence={HOUR_ONES}
+        />
+      </DigitField>
 
       <span className='text-[16px] font-semibold leading-none text-muted-foreground'>:</span>
 
-      <TimeStepper
+      <DigitField
         unit='minute'
         onUp={() => stepMinute(1)}
         onDown={() => stepMinute(-1)}
-        editing={editingMinute}
+        editText={String(minute).padStart(2, "0")}
+        min={0}
+        max={59}
+        onCommit={(typed) => onChange(hour24 * 60 + typed)}
       >
-        {editingMinute ? (
-          <input
-            ref={minuteInputRef}
-            type='number'
-            min={0}
-            max={59}
-            value={minuteInput}
-            onChange={(event) => setMinuteInput(event.target.value)}
-            onBlur={commitMinute}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") commitMinute();
-              if (event.key === "Escape") setEditingMinute(false);
-            }}
-            onFocus={(event) => event.target.select()}
-            className={digitInputClass}
-          />
-        ) : (
-          <button
-            type='button'
-            onClick={startEditMinute}
-            title={t("time.clickToType")}
-            className='grid w-8 cursor-text place-items-center rounded-sm transition-colors hover:bg-accent'
-          >
-            <TwoDigit value={minute} tensSequence={MINUTE_TENS} onesSequence={MINUTE_ONES} />
-          </button>
-        )}
-      </TimeStepper>
+        <TwoDigit value={minute} tensSequence={MINUTE_TENS} onesSequence={MINUTE_ONES} />
+      </DigitField>
 
       {!twentyFourHour && (
         <div className='ml-1 flex flex-col items-center gap-0.5'>
@@ -315,5 +239,81 @@ function TimeStepper({
         <ChevronDownIcon className='size-3' />
       </button>
     </div>
+  );
+}
+
+const digitInputClass = cn(
+  digitClass,
+  "w-8 rounded-sm bg-transparent text-center outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none",
+);
+
+/** One stepper column whose digits can also be clicked and typed into. A typed
+ *  value outside [min, max] is ignored. */
+function DigitField({
+  unit,
+  onUp,
+  onDown,
+  editText,
+  min,
+  max,
+  onCommit,
+  children,
+}: {
+  unit: "hour" | "minute";
+  onUp: () => void;
+  onDown: () => void;
+  /** What the input starts with when editing begins. */
+  editText: string;
+  min: number;
+  max: number;
+  onCommit: (typed: number) => void;
+  /** The digits shown when not editing. */
+  children: React.ReactNode;
+}) {
+  const { t } = useTranslation();
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  const startEditing = () => {
+    setText(editText);
+    setEditing(true);
+    requestAnimationFrame(() => inputRef.current?.select());
+  };
+  const commit = () => {
+    const typed = parseInt(text, 10);
+    if (!Number.isNaN(typed) && typed >= min && typed <= max) onCommit(typed);
+    setEditing(false);
+  };
+
+  return (
+    <TimeStepper unit={unit} onUp={onUp} onDown={onDown} editing={editing}>
+      {editing ? (
+        <input
+          ref={inputRef}
+          type='number'
+          min={min}
+          max={max}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          onBlur={commit}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") commit();
+            if (event.key === "Escape") setEditing(false);
+          }}
+          onFocus={(event) => event.target.select()}
+          className={digitInputClass}
+        />
+      ) : (
+        <button
+          type='button'
+          onClick={startEditing}
+          title={t("time.clickToType")}
+          className='grid w-8 cursor-text place-items-center rounded-sm transition-colors hover:bg-accent'
+        >
+          {children}
+        </button>
+      )}
+    </TimeStepper>
   );
 }

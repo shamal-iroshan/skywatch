@@ -24,3 +24,12 @@ export function formatLocalMinutes(minutes: number, locale: string): string {
     minute: "2-digit",
   });
 }
+
+/** Minutes in a day, as the dish counts its schedule. */
+export const MINUTES_PER_DAY = 1440;
+
+/** Length of a sleep window from `startLocal` to `wakeLocal`, wrapping past
+ *  midnight. A zero-length window means the whole day. */
+export function sleepDurationMinutes(startLocal: number, wakeLocal: number): number {
+  return (wakeLocal - startLocal + MINUTES_PER_DAY) % MINUTES_PER_DAY || MINUTES_PER_DAY;
+}

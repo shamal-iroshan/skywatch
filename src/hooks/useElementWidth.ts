@@ -3,9 +3,12 @@
 
 import { useEffect, useRef, useState } from "react";
 
-export function useElementWidth<T extends HTMLElement>(): [React.RefObject<T | null>, number] {
+/** `initialWidth` is used until the element is measured. */
+export function useElementWidth<T extends HTMLElement>(
+  initialWidth = 0,
+): [React.RefObject<T | null>, number] {
   const ref = useRef<T | null>(null);
-  const [width, setWidth] = useState(0);
+  const [width, setWidth] = useState(initialWidth);
 
   useEffect(() => {
     const element = ref.current;

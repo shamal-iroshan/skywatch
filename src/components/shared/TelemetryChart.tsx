@@ -1,7 +1,7 @@
 // Reusable time-series chart: hairline grid, 2px round lines, 10% area wash,
 // outage bands, crosshair + tooltip. Samples are bucketed per pixel.
 
-import { useMemo, useRef, useState, useEffect, useCallback, useId } from "react";
+import { useCallback, useId, useMemo, useState } from "react";
 import { outageEventKind, type TelemetrySample, type OutageEvent } from "@core/telemetry";
 import { formatClockTime } from "../../lib/format";
 import {
@@ -18,7 +18,9 @@ import {
 } from "./chartMarks";
 import { useNow } from "../../hooks/useNow";
 import { useTimeLocale } from "../../hooks/useTimeLocale";
-import { telemetryBuckets, type BucketPoint } from "./telemetryBuckets";
+import { useElementWidth } from "../../hooks/useElementWidth";
+import { areaPath, linePath, toRuns, yAxisScale } from "./chartGeometry";
+import { telemetryBuckets } from "./telemetryBuckets";
 
 export interface ChartSeries {
   id: string;
@@ -70,59 +72,6 @@ const PLOT_MARGIN = { top: 8, right: 12, bottom: 22, left: 46 };
  */
 const MIN_GAP_MS = 30_000;
 
-interface PlotPoint {
-  x: number;
-  y: number;
-}
-
-/**
- * Contiguous runs of drawable points for one series, split wherever the data
- * has a hole. Joining across a hole would draw a straight line between
- * readings hours apart and pass it off as measurement.
- */
-function toRuns(
-  buckets: BucketPoint[],
-  seriesIndex: number,
-  xForTime: (timestampMs: number) => number,
-  yForValue: (value: number) => number,
-): PlotPoint[][] {
-  const runs: PlotPoint[][] = [];
-  let current: PlotPoint[] = [];
-  for (const bucket of buckets) {
-    const value = bucket.values[seriesIndex];
-    if (value === null || bucket.hasGapBefore) {
-      if (current.length > 0) runs.push(current);
-      current = [];
-    }
-    if (value === null) continue;
-    current.push({ x: xForTime(bucket.timestampMs), y: yForValue(value) });
-  }
-  if (current.length > 0) runs.push(current);
-  return runs;
-}
-
-function useElementWidth(): [React.RefObject<HTMLDivElement | null>, number] {
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const [width, setWidth] = useState(600);
-  useEffect(() => {
-    const element = containerRef.current;
-    if (!element) return;
-    const observer = new ResizeObserver((entries) => setWidth(entries[0].contentRect.width));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-  return [containerRef, width];
-}
-
-function niceCeiling(rawMax: number): number {
-  if (rawMax <= 0) return 1;
-  const magnitude = 10 ** Math.floor(Math.log10(rawMax));
-  for (const multiplier of [1, 1.5, 2, 2.5, 4, 5, 8, 10]) {
-    if (magnitude * multiplier >= rawMax) return magnitude * multiplier;
-  }
-  return magnitude * 10;
-}
-
 export function TelemetryChart({
   samples,
   series,
@@ -138,7 +87,7 @@ export function TelemetryChart({
   windowEndMs: windowEndOverrideMs,
 }: TelemetryChartProps) {
   const timeLocale = useTimeLocale();
-  const [containerRef, containerWidth] = useElementWidth();
+  const [containerRef, containerWidth] = useElementWidth<HTMLDivElement>(600);
   const [hoverIndex, setHoverIndex] = useState<number | null>(null);
   const washGradientId = useId();
 
@@ -162,26 +111,10 @@ export function TelemetryChart({
     [samples, series, windowStartMs, windowEndMs, plotWidth, minGapMs],
   );
 
-  // Ceiling and gridlines come out of ONE derivation: the ceiling is a whole
-  // number of tick steps, so the top gridline is always the ceiling. Choosing
-  // them independently (a "nice" ceiling, then a "nice" step) let them disagree
-  // — a 130 ms spike got a 150 ceiling with gridlines every 40, and drew in the
-  // unlabeled band above the 120 line as if it had escaped the chart.
-  const { yMax, yTickValues } = useMemo(() => {
-    let observedMax = 0;
-    for (const bucket of buckets) {
-      for (const value of bucket.values) {
-        if (value !== null && value > observedMax) observedMax = value;
-      }
-    }
-    const rawCeiling = maxValue ?? observedMax * headroom;
-    const tickStep = niceCeiling(rawCeiling / 4);
-    const ceiling = maxValue ?? Math.max(Math.ceil(rawCeiling / tickStep), 1) * tickStep;
-    const ticks: number[] = [];
-    for (let tickValue = tickStep; tickValue <= ceiling * 1.001; tickValue += tickStep)
-      ticks.push(tickValue);
-    return { yMax: ceiling, yTickValues: ticks };
-  }, [buckets, maxValue, headroom]);
+  const { yMax, yTickValues } = useMemo(
+    () => yAxisScale(buckets, maxValue, headroom),
+    [buckets, maxValue, headroom],
+  );
 
   const xForTime = useCallback(
     (timestampMs: number) =>
@@ -197,47 +130,17 @@ export function TelemetryChart({
   const baselineY = PLOT_MARGIN.top + plotHeight;
   const leftEdgeX = PLOT_MARGIN.left;
 
-  const seriesPaths = useMemo(
-    () =>
-      series.map((_, seriesIndex) =>
-        toRuns(buckets, seriesIndex, xForTime, yForValue)
-          .map((run) => {
-            const head = run[0];
-            const headX = head.x.toFixed(1);
-            const headY = head.y.toFixed(1);
-            // Every run starts where its data starts. Running along the baseline
-            // to meet the edge would draw the line at zero across time we never
-            // measured — the same claim the gap break exists to avoid.
-            let linePath = `M${headX},${headY}`;
-            for (const point of run.slice(1)) {
-              linePath += `L${point.x.toFixed(1)},${point.y.toFixed(1)}`;
-            }
-            // A lone point needs a zero-length segment to show up under round caps.
-            if (run.length === 1) linePath += `L${headX},${headY}`;
-            return linePath;
-          })
-          .join(""),
-      ),
+  // Each series' runs are worked out once and shared by its line and (for the
+  // first series) the shaded area beneath it.
+  const seriesRuns = useMemo(
+    () => series.map((_, index) => toRuns(buckets, index, xForTime, yForValue)),
     [buckets, series, xForTime, yForValue],
   );
-
-  const areaPath = useMemo(() => {
-    if (!areaWash || buckets.length === 0) return "";
-    // One closed shape per run, so the wash leaves the same holes as the line
-    // instead of shading time we never measured.
-    return toRuns(buckets, 0, xForTime, yForValue)
-      .map((run) => {
-        const firstX = run[0].x.toFixed(1);
-        const lastX = run[run.length - 1].x.toFixed(1);
-        const ground = baselineY.toFixed(1);
-        const lineSegment = run
-          .map((point) => `L${point.x.toFixed(1)},${point.y.toFixed(1)}`)
-          .join("");
-        // Each run's fill spans only its own data, matching the line.
-        return `M${firstX},${ground}${lineSegment}L${lastX},${ground}Z`;
-      })
-      .join("");
-  }, [areaWash, buckets, baselineY, xForTime, yForValue]);
+  const seriesPaths = useMemo(() => seriesRuns.map(linePath), [seriesRuns]);
+  const washPath = useMemo(
+    () => (areaWash && seriesRuns.length > 0 ? areaPath(seriesRuns[0], baselineY) : ""),
+    [areaWash, seriesRuns, baselineY],
+  );
 
   const xTickTimes = [0.25, 0.5, 0.75].map(
     (fraction) => windowStartMs + (windowEndMs - windowStartMs) * fraction,
@@ -336,7 +239,7 @@ export function TelemetryChart({
             return bandWidth <= 0 ? [] : [{ key: region.startMs, x: bandStartX, width: bandWidth }];
           })}
         />
-        {areaPath && <SeriesArea d={areaPath} gradientId={washGradientId} />}
+        {washPath && <SeriesArea d={washPath} gradientId={washGradientId} />}
         {seriesPaths.map((linePath, seriesIndex) => (
           <SeriesLine
             key={series[seriesIndex].id}

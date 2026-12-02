@@ -5,7 +5,7 @@
 // Desktop-only rows (menu-bar readout, tray icon, Windows widget) appear only
 // where the preload bridge exposes the matching method.
 
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -19,6 +19,7 @@ import { SettingRow, selectContentClass, selectItemClass, triggerClass } from ".
 import { CoffeeIcon, MessageSquareIcon, StarIcon } from "lucide-react";
 import { actionButton } from "../ui/action-button";
 import { openProjectLink } from "../../lib/projectLinks";
+import { useHostPreference } from "../../hooks/useHostPreference";
 import { useUpdateState } from "../../hooks/useUpdateState";
 import {
   readTimeFormat,
@@ -29,127 +30,7 @@ import {
 } from "../../lib/timeFormat";
 import type { TranslationKey } from "@core/i18n/resources";
 
-/** The desktop host's menu-bar readout bridge, exposed only in the macOS desktop
- *  app (the preload gates it). Null everywhere else (browser tab,
- *  Windows, Linux), which keeps the row hidden there. */
-function menuBarHost() {
-  const host = window.skywatch;
-  return typeof host?.setMenuBarThroughput === "function" ? host : null;
-}
-
-/** Follows the menu-bar preference the main process owns: seeded once, then kept
- *  in step with the tray checkbox through the host's change feed. */
-function useMenuBarThroughput(): [boolean, (on: boolean) => void] | null {
-  const host = menuBarHost();
-  const [on, setOn] = useState(false);
-
-  useEffect(() => {
-    if (!host) return;
-    let active = true;
-    void host.menuBarThroughput?.().then((value) => {
-      if (active) setOn(value);
-    });
-    const unsubscribe = host.onMenuBarThroughput?.((value) => setOn(value));
-    return () => {
-      active = false;
-      unsubscribe?.();
-    };
-  }, [host]);
-
-  if (!host) return null;
-  // Optimistic locally, then reconciled with what main reports back, so the switch
-  // never lags the click by a round trip.
-  const toggle = (next: boolean) => {
-    setOn(next);
-    void host.setMenuBarThroughput?.(next).then(setOn);
-  };
-  return [on, toggle];
-}
-
-/** The same seed-then-follow pattern as `useMenuBarThroughput`, for the macOS
- *  hide-tray-icon preference. Null off macOS, where the preload omits it. */
-function useHideTrayIcon(): [boolean, (hidden: boolean) => void] | null {
-  const host = window.skywatch;
-  const bridged = typeof host?.setHideTrayIcon === "function" ? host : null;
-  const [hidden, setHidden] = useState(false);
-
-  useEffect(() => {
-    if (!bridged) return;
-    let active = true;
-    void bridged.hideTrayIcon?.().then((value) => {
-      if (active) setHidden(value);
-    });
-    const unsubscribe = bridged.onHideTrayIcon?.((value) => setHidden(value));
-    return () => {
-      active = false;
-      unsubscribe?.();
-    };
-  }, [bridged]);
-
-  if (!bridged) return null;
-  const toggle = (next: boolean) => {
-    setHidden(next);
-    void bridged.setHideTrayIcon?.(next).then(setHidden);
-  };
-  return [hidden, toggle];
-}
-
-/** Seed-then-follow for the Windows floating throughput widget. Null elsewhere,
- *  where the preload omits it. */
-function useThroughputWidget(): [boolean, (on: boolean) => void] | null {
-  const host = window.skywatch;
-  const bridged = typeof host?.setThroughputWidget === "function" ? host : null;
-  const [on, setOn] = useState(false);
-
-  useEffect(() => {
-    if (!bridged) return;
-    let active = true;
-    void bridged.throughputWidget?.().then((value) => {
-      if (active) setOn(value);
-    });
-    const unsubscribe = bridged.onThroughputWidget?.((value) => setOn(value));
-    return () => {
-      active = false;
-      unsubscribe?.();
-    };
-  }, [bridged]);
-
-  if (!bridged) return null;
-  const toggle = (next: boolean) => {
-    setOn(next);
-    void bridged.setThroughputWidget?.(next).then(setOn);
-  };
-  return [on, toggle];
-}
-
 type TrayIconStyle = "template" | "outline" | "original";
-
-/** Seed-then-follow for the macOS menu-bar icon style. Null off macOS. */
-function useTrayIconStyle(): [TrayIconStyle, (style: TrayIconStyle) => void] | null {
-  const host = window.skywatch;
-  const bridged = typeof host?.setTrayIconStyle === "function" ? host : null;
-  const [style, setStyle] = useState<TrayIconStyle>("original");
-
-  useEffect(() => {
-    if (!bridged) return;
-    let active = true;
-    void bridged.trayIconStyle?.().then((value) => {
-      if (active) setStyle(value);
-    });
-    const unsubscribe = bridged.onTrayIconStyle?.((value) => setStyle(value));
-    return () => {
-      active = false;
-      unsubscribe?.();
-    };
-  }, [bridged]);
-
-  if (!bridged) return null;
-  const choose = (next: TrayIconStyle) => {
-    setStyle(next);
-    void bridged.setTrayIconStyle?.(next).then(setStyle);
-  };
-  return [style, choose];
-}
 
 const TIME_FORMAT_LABEL = {
   auto: "settings.timeFormatAuto",
@@ -225,10 +106,32 @@ function AboutRow() {
 
 export function AppSettingsTab() {
   const { t } = useTranslation();
-  const menuBar = useMenuBarThroughput();
-  const hideTrayIcon = useHideTrayIcon();
-  const trayStyle = useTrayIconStyle();
-  const throughputWidget = useThroughputWidget();
+  const host = window.skywatch;
+  // Each is null where the desktop bridge doesn't offer it, hiding its row.
+  const menuBar = useHostPreference(
+    host?.menuBarThroughput,
+    host?.setMenuBarThroughput,
+    host?.onMenuBarThroughput,
+    false,
+  );
+  const hideTrayIcon = useHostPreference(
+    host?.hideTrayIcon,
+    host?.setHideTrayIcon,
+    host?.onHideTrayIcon,
+    false,
+  );
+  const trayStyle = useHostPreference<TrayIconStyle>(
+    host?.trayIconStyle,
+    host?.setTrayIconStyle,
+    host?.onTrayIconStyle,
+    "original",
+  );
+  const throughputWidget = useHostPreference(
+    host?.throughputWidget,
+    host?.setThroughputWidget,
+    host?.onThroughputWidget,
+    false,
+  );
   // The readout is macOS-only (the menu bar); the bridge omits it elsewhere.
   const surface = t("settings.menuBar");
 

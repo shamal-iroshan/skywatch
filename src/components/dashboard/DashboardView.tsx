@@ -1,3 +1,8 @@
+// The main dashboard. Left: the Live tiles and the obstruction dome. Right: the
+// throughput, latency and power charts and the events log. The dish's own facts
+// run full width underneath. Shows the "searching for dish" screen until the
+// dish has been reached at least once.
+
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { DishStatusJson, DishObstructionMapJson } from "@core/dishClient";
@@ -9,7 +14,7 @@ import { gradeColorVar } from "@core/latencySummary";
 import { StatTile, type StatTileProps as StatTileConfig } from "./StatTile";
 import { LatencyDetailPanel } from "./LatencyDetailPanel";
 import { useLatencyHistory } from "../../hooks/useLatencyHistory";
-import { TelemetryChart } from "../shared/TelemetryChart";
+import { TelemetryChart, type ChartSeries } from "../shared/TelemetryChart";
 import { ObstructionCard } from "../obstruction/ObstructionCard";
 import { OutageLog } from "../alerts/OutageLog";
 import { SearchingHero } from "./SearchingHero";
@@ -39,8 +44,6 @@ const CHART_TIME_RANGE_FILTER_OPTIONS = CHART_TIME_RANGES.map((range) => ({
 }));
 
 const legendItem = "inline-flex items-center gap-1.5 text-[11.5px] text-ink-secondary";
-
-const THROUGHPUT_LEGEND_COLORS = ["--series-down", "--series-up"];
 
 interface DashboardViewProps {
   status: DishStatusJson | null;
@@ -182,21 +185,10 @@ export function DashboardView({
       unit: "ms",
       caption:
         !latencyQuality.unavailable && latencyQuality.data ? (
-          <span className='whitespace-nowrap'>
-            <span>
-              {t("metrics.quality")}:{" "}
-              <span className='text-[13px] font-semibold text-foreground'>
-                {latencyQuality.data.score}
-              </span>
-              , {t("metrics.grade")}{" "}
-              <span
-                className='text-[10px]'
-                style={{ color: `var(${gradeColorVar(latencyQuality.data.grade)})` }}
-              >
-                {latencyQuality.data.grade}
-              </span>
-            </span>
-          </span>
+          <LatencyQualityCaption
+            score={latencyQuality.data.score}
+            grade={latencyQuality.data.grade}
+          />
         ) : (
           t("metrics.popPingLive")
         ),
@@ -263,40 +255,13 @@ export function DashboardView({
 
         {/* Right column: the charts */}
         <div className='col-span-8 flex min-w-0 flex-col gap-4'>
-          <SectionCard
-            title={t("metrics.throughput")}
-            headerAction={
-              <div className='flex items-center gap-4'>
-                <div className='flex items-center gap-3'>
-                  {chartSeries.throughput.map((entry, index) => (
-                    <span key={entry.id} className={legendItem}>
-                      <span
-                        className='size-2 flex-none rounded-full'
-                        style={{ background: `var(${THROUGHPUT_LEGEND_COLORS[index]})` }}
-                      />{" "}
-                      {entry.label}
-                    </span>
-                  ))}
-                </div>
-                <SegmentedControl
-                  options={CHART_TIME_RANGE_FILTER_OPTIONS}
-                  value={String(windowMinutes)}
-                  onChange={(minutes) => onWindowMinutesChange(Number(minutes))}
-                  label={t("metrics.chartTimeWindow")}
-                />
-              </div>
-            }
-          >
-            <TelemetryChart
-              samples={chartSamples}
-              series={chartSeries.throughput}
-              windowMinutes={windowMinutes}
-              formatValue={formatThroughputLabel}
-              formatTick={formatThroughputTick}
-              outageEvents={outageEvents}
-              height={260}
-            />
-          </SectionCard>
+          <ThroughputCard
+            samples={chartSamples}
+            series={chartSeries.throughput}
+            windowMinutes={windowMinutes}
+            onWindowMinutesChange={onWindowMinutesChange}
+            outageEvents={outageEvents}
+          />
 
           <div className='grid grid-cols-2 gap-4 max-[1080px]:grid-cols-1'>
             <SectionCard title={t("metrics.latency")} meta={t("metrics.latencyMeta")}>
@@ -349,5 +314,73 @@ export function DashboardView({
       </section>
       {detailModal}
     </main>
+  );
+}
+
+/** "Quality: 92, grade A" under the latency tile. */
+function LatencyQualityCaption({ score, grade }: { score: number; grade: string }) {
+  const { t } = useTranslation();
+  return (
+    <span className='whitespace-nowrap'>
+      {t("metrics.quality")}:{" "}
+      <span className='text-[13px] font-semibold text-foreground'>{score}</span>,{" "}
+      {t("metrics.grade")}{" "}
+      <span className='text-[10px]' style={{ color: `var(${gradeColorVar(grade)})` }}>
+        {grade}
+      </span>
+    </span>
+  );
+}
+
+/** The throughput chart, with its legend and the 15M / 1H / 6H window switch. */
+function ThroughputCard({
+  samples,
+  series,
+  windowMinutes,
+  onWindowMinutesChange,
+  outageEvents,
+}: {
+  samples: TelemetrySample[];
+  series: ChartSeries[];
+  windowMinutes: number;
+  onWindowMinutesChange: (minutes: number) => void;
+  outageEvents: OutageEvent[];
+}) {
+  const { t } = useTranslation();
+  return (
+    <SectionCard
+      title={t("metrics.throughput")}
+      headerAction={
+        <div className='flex items-center gap-4'>
+          <div className='flex items-center gap-3'>
+            {series.map((entry) => (
+              <span key={entry.id} className={legendItem}>
+                <span
+                  className='size-2 flex-none rounded-full'
+                  style={{ background: `var(${entry.colorVar})` }}
+                />{" "}
+                {entry.label}
+              </span>
+            ))}
+          </div>
+          <SegmentedControl
+            options={CHART_TIME_RANGE_FILTER_OPTIONS}
+            value={String(windowMinutes)}
+            onChange={(minutes) => onWindowMinutesChange(Number(minutes))}
+            label={t("metrics.chartTimeWindow")}
+          />
+        </div>
+      }
+    >
+      <TelemetryChart
+        samples={samples}
+        series={series}
+        windowMinutes={windowMinutes}
+        formatValue={formatThroughputLabel}
+        formatTick={formatThroughputTick}
+        outageEvents={outageEvents}
+        height={260}
+      />
+    </SectionCard>
   );
 }

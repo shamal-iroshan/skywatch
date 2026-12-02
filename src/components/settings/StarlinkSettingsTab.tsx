@@ -33,6 +33,8 @@ import {
 import {
   formatLocalMinutes,
   localMinutesToUtcMinutes,
+  MINUTES_PER_DAY,
+  sleepDurationMinutes,
   utcMinutesToLocalMinutes,
 } from "./sleepSchedule";
 import { useTimeLocale } from "../../hooks/useTimeLocale";
@@ -110,14 +112,9 @@ export function StarlinkSettingsTab({
   onCopyDiagnostics: () => Promise<"copied" | "failed">;
 }) {
   const { t } = useTranslation();
-  const timeLocale = useTimeLocale();
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const config = settings.config;
 
-  const sleepEnabled = Boolean(config?.powerSaveMode);
-  const sleepStartLocal = utcMinutesToLocalMinutes(config?.powerSaveStartMinutes ?? 60);
-  const sleepDurationMinutes = config?.powerSaveDurationMinutes ?? 360;
-  const wakeLocal = (sleepStartLocal + sleepDurationMinutes) % 1440;
   const updateWindow = updateWindowFor(config?.swupdateRebootHour);
 
   // Every write is fire-and-forget with the failure swallowed: the hook already
@@ -158,64 +155,7 @@ export function StarlinkSettingsTab({
             </Select>
           </SettingRow>
 
-          <SettingRow
-            title={t("settings.sleepSchedule")}
-            caption={
-              sleepEnabled
-                ? t("settings.sleepScheduleOn", {
-                    sleep: formatLocalMinutes(sleepStartLocal, timeLocale),
-                    wake: formatLocalMinutes(wakeLocal, timeLocale),
-                  })
-                : t("settings.sleepScheduleOff")
-            }
-          >
-            <Switch
-              checked={sleepEnabled}
-              disabled={settings.saving}
-              onCheckedChange={(enabled) =>
-                save(
-                  enabled
-                    ? {
-                        powerSaveMode: true,
-                        powerSaveStartMinutes:
-                          config.powerSaveStartMinutes ?? localMinutesToUtcMinutes(60),
-                        powerSaveDurationMinutes: config.powerSaveDurationMinutes || 360,
-                      }
-                    : { powerSaveMode: false },
-                )
-              }
-            />
-          </SettingRow>
-          {sleepEnabled && (
-            <div className='flex items-center justify-end gap-2 pb-[8px]'>
-              <span className='mt-px block text-[12px] text-muted-foreground'>
-                {t("settings.sleepFrom")}
-              </span>
-              <TimePicker
-                minutes={sleepStartLocal}
-                disabled={settings.saving}
-                onChange={(newStartLocal) =>
-                  save({
-                    powerSaveStartMinutes: localMinutesToUtcMinutes(newStartLocal),
-                    powerSaveDurationMinutes: (wakeLocal - newStartLocal + 1440) % 1440 || 1440,
-                  })
-                }
-              />
-              <span className='mt-px block text-[12px] text-muted-foreground'>
-                {t("settings.sleepTo")}
-              </span>
-              <TimePicker
-                minutes={wakeLocal}
-                disabled={settings.saving}
-                onChange={(newWakeLocal) =>
-                  save({
-                    powerSaveDurationMinutes:
-                      (newWakeLocal - sleepStartLocal + 1440) % 1440 || 1440,
-                  })
-                }
-              />
-            </div>
-          )}
+          <SleepScheduleRows config={config} disabled={settings.saving} save={save} />
 
           {/* Four windows, not 24 hours: the dish reboots somewhere inside a
               six-hour band, which is why the official app offers exactly these
@@ -272,57 +212,158 @@ export function StarlinkSettingsTab({
             </button>
           </SettingRow>
 
-          <SectionLabel>{t("settings.maintenance")}</SectionLabel>
-          <DangerAction
-            title={t("settings.resetObstruction")}
-            caption={t("settings.resetObstructionDesc")}
-            buttonLabel={t("settings.reset")}
-            confirmLabel={t("settings.confirmResetMap")}
-            onRun={async () => {
-              await (await loadDish()).clearObstructionMap();
-              return t("settings.resetObstructionSent");
-            }}
-          />
-          <DangerAction
-            title={t("settings.rebootStarlink")}
-            caption={t("settings.rebootStarlinkDesc")}
-            buttonLabel={t("settings.reboot")}
-            slideLabel={t("settings.slideRebootDish")}
-            confirmLabel={t("settings.rebootDish")}
-            onRun={async () => {
-              await (await loadDish()).reboot();
-              return t("settings.rebootDishSent");
-            }}
-          />
-          <DangerAction
-            title={t("settings.factoryResetStarlink")}
-            caption={t("settings.factoryResetStarlinkDesc")}
-            buttonLabel={t("settings.factoryReset")}
-            slideLabel={t("settings.slideFactoryResetDish")}
-            confirmLabel={t("settings.factoryResetDish")}
-            warning={t("settings.factoryResetDishWarning")}
-            onRun={async () => {
-              await (await loadDish()).dishFactoryReset();
-              return t("settings.factoryResetDishSent");
-            }}
-          />
-          {isMotorized && (
-            <DangerAction
-              title={status?.stowRequested ? t("settings.unstowDish") : t("settings.stowDish")}
-              caption={
-                status?.stowRequested ? t("settings.unstowDishDesc") : t("settings.stowDishDesc")
-              }
-              buttonLabel={status?.stowRequested ? t("settings.unstow") : t("settings.stow")}
-              confirmLabel={
-                status?.stowRequested ? t("settings.confirmUnstow") : t("settings.confirmStow")
-              }
-              onRun={async () => {
-                await (await loadDish()).stow(Boolean(status?.stowRequested));
-                return status?.stowRequested ? t("settings.unstowSent") : t("settings.stowSent");
-              }}
-            />
-          )}
+          <DishMaintenance status={status} isMotorized={isMotorized} loadDish={loadDish} />
         </>
+      )}
+    </>
+  );
+}
+
+type SavePatch = Parameters<ReturnType<typeof useDishSettings>["save"]>[0];
+type DishConfig = NonNullable<ReturnType<typeof useDishSettings>["config"]>;
+
+/** The sleep switch and, when on, its start and wake times (in local time; the
+ *  dish stores UTC). */
+function SleepScheduleRows({
+  config,
+  disabled,
+  save,
+}: {
+  config: DishConfig;
+  disabled: boolean;
+  save: (patch: SavePatch) => void;
+}) {
+  const { t } = useTranslation();
+  const timeLocale = useTimeLocale();
+  const sleepEnabled = Boolean(config.powerSaveMode);
+  const sleepStartLocal = utcMinutesToLocalMinutes(config.powerSaveStartMinutes ?? 60);
+  const wakeLocal = (sleepStartLocal + (config.powerSaveDurationMinutes ?? 360)) % MINUTES_PER_DAY;
+  return (
+    <>
+      <SettingRow
+        title={t("settings.sleepSchedule")}
+        caption={
+          sleepEnabled
+            ? t("settings.sleepScheduleOn", {
+                sleep: formatLocalMinutes(sleepStartLocal, timeLocale),
+                wake: formatLocalMinutes(wakeLocal, timeLocale),
+              })
+            : t("settings.sleepScheduleOff")
+        }
+      >
+        <Switch
+          checked={sleepEnabled}
+          disabled={disabled}
+          onCheckedChange={(enabled) =>
+            save(
+              enabled
+                ? {
+                    powerSaveMode: true,
+                    powerSaveStartMinutes:
+                      config.powerSaveStartMinutes ?? localMinutesToUtcMinutes(60),
+                    powerSaveDurationMinutes: config.powerSaveDurationMinutes || 360,
+                  }
+                : { powerSaveMode: false },
+            )
+          }
+        />
+      </SettingRow>
+      {sleepEnabled && (
+        <div className='flex items-center justify-end gap-2 pb-[8px]'>
+          <span className='mt-px block text-[12px] text-muted-foreground'>
+            {t("settings.sleepFrom")}
+          </span>
+          <TimePicker
+            minutes={sleepStartLocal}
+            disabled={disabled}
+            onChange={(newStartLocal) =>
+              save({
+                powerSaveStartMinutes: localMinutesToUtcMinutes(newStartLocal),
+                powerSaveDurationMinutes: sleepDurationMinutes(newStartLocal, wakeLocal),
+              })
+            }
+          />
+          <span className='mt-px block text-[12px] text-muted-foreground'>
+            {t("settings.sleepTo")}
+          </span>
+          <TimePicker
+            minutes={wakeLocal}
+            disabled={disabled}
+            onChange={(newWakeLocal) =>
+              save({
+                powerSaveDurationMinutes: sleepDurationMinutes(sleepStartLocal, newWakeLocal),
+              })
+            }
+          />
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Reset the obstruction map, reboot, factory reset, and stow (mast-mounted
+ *  kits only). Each asks for confirmation. */
+function DishMaintenance({
+  status,
+  isMotorized,
+  loadDish,
+}: {
+  status: DishStatusJson | null;
+  isMotorized: boolean;
+  loadDish: () => Promise<DishClient>;
+}) {
+  const { t } = useTranslation();
+  return (
+    <>
+      <SectionLabel>{t("settings.maintenance")}</SectionLabel>
+      <DangerAction
+        title={t("settings.resetObstruction")}
+        caption={t("settings.resetObstructionDesc")}
+        buttonLabel={t("settings.reset")}
+        confirmLabel={t("settings.confirmResetMap")}
+        onRun={async () => {
+          await (await loadDish()).clearObstructionMap();
+          return t("settings.resetObstructionSent");
+        }}
+      />
+      <DangerAction
+        title={t("settings.rebootStarlink")}
+        caption={t("settings.rebootStarlinkDesc")}
+        buttonLabel={t("settings.reboot")}
+        slideLabel={t("settings.slideRebootDish")}
+        confirmLabel={t("settings.rebootDish")}
+        onRun={async () => {
+          await (await loadDish()).reboot();
+          return t("settings.rebootDishSent");
+        }}
+      />
+      <DangerAction
+        title={t("settings.factoryResetStarlink")}
+        caption={t("settings.factoryResetStarlinkDesc")}
+        buttonLabel={t("settings.factoryReset")}
+        slideLabel={t("settings.slideFactoryResetDish")}
+        confirmLabel={t("settings.factoryResetDish")}
+        warning={t("settings.factoryResetDishWarning")}
+        onRun={async () => {
+          await (await loadDish()).dishFactoryReset();
+          return t("settings.factoryResetDishSent");
+        }}
+      />
+      {isMotorized && (
+        <DangerAction
+          title={status?.stowRequested ? t("settings.unstowDish") : t("settings.stowDish")}
+          caption={
+            status?.stowRequested ? t("settings.unstowDishDesc") : t("settings.stowDishDesc")
+          }
+          buttonLabel={status?.stowRequested ? t("settings.unstow") : t("settings.stow")}
+          confirmLabel={
+            status?.stowRequested ? t("settings.confirmUnstow") : t("settings.confirmStow")
+          }
+          onRun={async () => {
+            await (await loadDish()).stow(Boolean(status?.stowRequested));
+            return status?.stowRequested ? t("settings.unstowSent") : t("settings.stowSent");
+          }}
+        />
       )}
     </>
   );

@@ -8,7 +8,10 @@
 // Cloudflare clocks DNS/TCP/TLS setup plus edge processing (~220ms, and ~600ms on
 // the cold first probe) rather than the link, which is why that reading used to
 // disagree wildly with the Starlink app. The dish reports its own PoP round trip
-// (~18ms), so the panel reads latency off dish telemetry for the run's window.
+// (~18ms), so latency, jitter and loss come from dish telemetry for the run's
+// window (linkQualityOver, at the end of this file).
+
+import type { TelemetrySample } from "@core/telemetry";
 
 const CLOUDFLARE = "https://speed.cloudflare.com";
 
@@ -287,4 +290,43 @@ export async function runSpeedTest(
     progress.phase = "error";
     report();
   }
+}
+
+export interface LinkQuality {
+  latencyMs: number | null;
+  jitterMs: number | null;
+  lossPct: number | null;
+}
+
+const NO_QUALITY: LinkQuality = { latencyMs: null, jitterMs: null, lossPct: null };
+
+/**
+ * Latency/jitter/loss for the run, taken from the dish's PoP pings over the test
+ * window. The dish samples once a second but history is polled every few seconds,
+ * so these fill in shortly after the run finishes rather than instantly — the
+ * Starlink app behaves the same way for the same reason.
+ */
+export function linkQualityOver(
+  samples: TelemetrySample[],
+  startedAtMs: number | null,
+  endedAtMs: number | null,
+): LinkQuality {
+  if (startedAtMs === null) return NO_QUALITY;
+  const until = endedAtMs ?? Date.now();
+  const window = samples.filter(
+    (sample) => sample.timestampMs >= startedAtMs && sample.timestampMs <= until,
+  );
+  const latencies = window
+    .map((sample) => sample.latencyMs)
+    .filter((latency): latency is number => latency !== null);
+  if (latencies.length === 0) return NO_QUALITY;
+
+  // Jitter = mean absolute difference between consecutive pings (Ookla-style).
+  let jitterSum = 0;
+  for (let i = 1; i < latencies.length; i++) jitterSum += Math.abs(latencies[i] - latencies[i - 1]);
+  const jitterMs = latencies.length > 1 ? jitterSum / (latencies.length - 1) : 0;
+
+  const sorted = [...latencies].sort((first, second) => first - second);
+  const lossPct = (window.reduce((sum, sample) => sum + sample.dropRate, 0) / window.length) * 100;
+  return { latencyMs: sorted[Math.floor(sorted.length / 2)], jitterMs, lossPct };
 }

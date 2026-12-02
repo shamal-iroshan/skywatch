@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { localMinutesToUtcMinutes, utcMinutesToLocalMinutes } from "./sleepSchedule";
+import {
+  localMinutesToUtcMinutes,
+  sleepDurationMinutes,
+  utcMinutesToLocalMinutes,
+} from "./sleepSchedule";
 
 describe("sleep schedule timezone conversion", () => {
   it("round-trips local minutes through UTC minutes unchanged", () => {
@@ -22,5 +26,13 @@ describe("sleep schedule timezone conversion", () => {
     const first = localMinutesToUtcMinutes(4 * 60);
     const second = localMinutesToUtcMinutes(5 * 60);
     expect((second - first + 1440) % 1440).toBe(60);
+  });
+});
+
+describe("sleepDurationMinutes", () => {
+  it("measures across midnight, and treats equal times as the whole day", () => {
+    expect(sleepDurationMinutes(22 * 60, 6 * 60)).toBe(8 * 60);
+    expect(sleepDurationMinutes(60, 7 * 60)).toBe(6 * 60);
+    expect(sleepDurationMinutes(300, 300)).toBe(1440);
   });
 });

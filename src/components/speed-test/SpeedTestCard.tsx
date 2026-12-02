@@ -6,8 +6,9 @@
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import type { TFunction } from "i18next";
 import { ArrowDownIcon, ArrowUpIcon, ClockIcon, LoaderIcon, RotateCcwIcon } from "lucide-react";
-import { runSpeedTest, type SpeedTestProgress } from "../../lib/speedTest";
+import { linkQualityOver, runSpeedTest, type SpeedTestProgress } from "../../lib/speedTest";
 import type { TelemetrySample } from "@core/telemetry";
 import type { DishStatusJson } from "@core/dishClient";
 import type { TranslationKey } from "@core/i18n/resources";
@@ -35,43 +36,31 @@ const PHASE_LABEL: Record<SpeedTestProgress["phase"], TranslationKey> = {
   error: "speedTest.phaseError",
 };
 
-interface LinkQuality {
-  latencyMs: number | null;
-  jitterMs: number | null;
-  lossPct: number | null;
+interface GaugeReading {
+  value: number | null;
+  mode: "download" | "upload" | "idle";
+  caption: string;
 }
 
-const NO_QUALITY: LinkQuality = { latencyMs: null, jitterMs: null, lossPct: null };
-
-/**
- * Latency/jitter/loss for the run, taken from the dish's PoP pings over the test
- * window. The dish samples once a second but history is polled every few seconds,
- * so these fill in shortly after the run finishes rather than instantly — the
- * Starlink app behaves the same way for the same reason.
- */
-function linkQualityOver(
-  samples: TelemetrySample[],
-  startedAtMs: number | null,
-  endedAtMs: number | null,
-): LinkQuality {
-  if (startedAtMs === null) return NO_QUALITY;
-  const until = endedAtMs ?? Date.now();
-  const window = samples.filter(
-    (sample) => sample.timestampMs >= startedAtMs && sample.timestampMs <= until,
-  );
-  const latencies = window
-    .map((sample) => sample.latencyMs)
-    .filter((latency): latency is number => latency !== null);
-  if (latencies.length === 0) return NO_QUALITY;
-
-  // Jitter = mean absolute difference between consecutive pings (Ookla-style).
-  let jitterSum = 0;
-  for (let i = 1; i < latencies.length; i++) jitterSum += Math.abs(latencies[i] - latencies[i - 1]);
-  const jitterMs = latencies.length > 1 ? jitterSum / (latencies.length - 1) : 0;
-
-  const sorted = [...latencies].sort((first, second) => first - second);
-  const lossPct = (window.reduce((sum, sample) => sum + sample.dropRate, 0) / window.length) * 100;
-  return { latencyMs: sorted[Math.floor(sorted.length / 2)], jitterMs, lossPct };
+/** What the gauge (or beam) shows for each phase of a run. */
+function gaugeReading(progress: SpeedTestProgress, t: TFunction): GaugeReading {
+  switch (progress.phase) {
+    case "download":
+    case "done":
+      return { value: progress.downloadMbps, mode: "download", caption: t("metrics.download") };
+    case "upload":
+      return { value: progress.uploadMbps, mode: "upload", caption: t("metrics.upload") };
+    case "resting":
+      // Between upload and the final reading: the needle drains to 0 under the
+      // download caption so it settles up from zero, and stays in download mode
+      // so the beam stays lit through the handoff.
+      return { value: null, mode: "download", caption: t("metrics.download") };
+    case "error":
+      // A failed run must not read "Ready", or it looks like nothing happened.
+      return { value: null, mode: "idle", caption: t("speedTest.failed") };
+    case "idle":
+      return { value: null, mode: "idle", caption: t("speedTest.ready") };
+  }
 }
 
 function fmt(value: number | null, digits = 0): string {
@@ -161,27 +150,7 @@ export function SpeedTestPanel({
   // button change colour under a spinner nobody was looking at.
   const untouched = phase === "idle";
 
-  // What the gauge needle currently reflects. A failed run says so rather than
-  // resting on "Ready": every other element on the panel returns to its idle
-  // look when a test fails, so a gauge that also reads "Ready" left nothing at
-  // all to distinguish "it broke" from "you haven't pressed Go yet".
-  const download = t("metrics.download");
-  const gauge =
-    phase === "upload"
-      ? { value: progress.uploadMbps, mode: "upload" as const, caption: t("metrics.upload") }
-      : phase === "download"
-        ? { value: progress.downloadMbps, mode: "download" as const, caption: download }
-        : phase === "done"
-          ? { value: progress.downloadMbps, mode: "download" as const, caption: download }
-          : // The rest between upload and the download reading: the needle drains to 0
-            // under the download caption the reading returns in, so it settles up from
-            // zero. Kept in download mode (not idle) so the beam stays lit through the
-            // handoff, mirroring how the download→upload rest holds the upload look.
-            phase === "resting"
-            ? { value: null, mode: "download" as const, caption: download }
-            : failed
-              ? { value: null, mode: "idle" as const, caption: t("speedTest.failed") }
-              : { value: null, mode: "idle" as const, caption: t("speedTest.ready") };
+  const gauge = gaugeReading(progress, t);
 
   return (
     <div className='flex flex-col items-center gap-1'>

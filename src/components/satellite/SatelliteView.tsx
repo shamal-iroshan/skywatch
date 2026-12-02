@@ -7,7 +7,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useTimeLocale } from "../../hooks/useTimeLocale";
-import { AnimatePresence, motion } from "motion/react";
 import { Minimize2, Pause, Play } from "lucide-react";
 import type {
   DishObstructionMapJson,
@@ -19,28 +18,21 @@ import type { ObserverLocation } from "../../lib/satellites";
 import { useObstructionSnapshots } from "../../hooks/useObstructionSnapshots";
 import { liveSurvey, snapshotSurvey } from "./skySurvey";
 import { ObstructionTimeLapse } from "../obstruction/ObstructionTimeLapse";
-import { ObstructionKey, ObstructionStats } from "../obstruction/ObstructionKey";
-import { Loading } from "../ui/loading";
-import { Callout } from "../ui/callout";
-import { LocationSetup } from "./LocationSetup";
-import { SatelliteCallout, type SelectedSatellite } from "./SatelliteCallout";
-import { buildSatellite } from "./satelliteGeometry";
-import { createSkyScene, type ScreenPoint, type SkyScene } from "./skyScene";
+import { ObstructionKey } from "../obstruction/ObstructionKey";
+import { SatelliteCallout } from "./SatelliteCallout";
 import { SkyControl } from "./SkyControl";
+import { SkySitePanel } from "./SkySitePanel";
+import { useSatelliteOverlays, useSatelliteSelection, useSkyScene } from "./useSkyScene";
 import { DomeIcon } from "../../assets/icons/DomeIcon";
 import { DomeCanopyIcon } from "../../assets/icons/DomeCanopyIcon";
 import { ImmersiveIcon } from "../../assets/icons/ImmersiveIcon";
 import { useDomeTrim } from "../../hooks/useDomeTrim";
-import { domeTrimEnabled, setDomeTrimEnabled } from "../../lib/domeTrim";
+import { setDomeTrimEnabled } from "../../lib/domeTrim";
 
 /** Panels float over the sky rather than covering it: dark enough to hold text,
  *  sheer enough that satellites keep crossing behind them. No blur — the sky
  *  should read clearly through these. */
 const glassPanel = "border border-[#2a2a2a] bg-[#0f0f0fe6]";
-
-const siteAction =
-  "cursor-pointer border-0 bg-transparent p-0 font-sans text-[11.5px] font-semibold " +
-  "text-muted-foreground underline underline-offset-2 hover:text-foreground";
 
 interface SatelliteViewProps {
   obstructionMap: DishObstructionMapJson | null;
@@ -71,43 +63,12 @@ export function SatelliteView({
   const { t } = useTranslation();
   const timeLocale = useTimeLocale();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  // State, not a ref: everything below is pushed INTO the scene by an effect, and
-  // an effect that cannot name the scene as a dependency cannot know to push
-  // again when a new one is built. Held in a ref, a scene created in a later
-  // commit than its wiring — which is what happens whenever the view opens
-  // before the dish's obstruction map lands — silently never receives the
-  // sampler, the picker or the trackers, and the sky stays empty until some
-  // unrelated dependency happens to change.
-  const [scene, setScene] = useState<SkyScene | null>(null);
   const labelRef = useRef<HTMLDivElement | null>(null);
   const calloutRef = useRef<HTMLDivElement | null>(null);
   const ringRef = useRef<HTMLSpanElement | null>(null);
-  const [selected, setSelected] = useState<SelectedSatellite | null>(null);
-  // Seeded from the scene as it is built, so the button reports the camera's
-  // state rather than a copy of its default that can drift out of step.
-  const [rotating, setRotating] = useState(false);
-  const [domeShown, setDomeShown] = useState(true);
-  // Immersive view: clears the panels, scrubber and legend, leaving only the sky
-  // and its controls. The buttons stay so the view can be left again.
+  // Immersive: only the sky and its buttons, no panels, scrubber or legend.
   const [immersive, setImmersive] = useState(false);
   const trimmed = useDomeTrim();
-  const [unsupported, setUnsupported] = useState(false);
-  // The picker opens to its form when there is no location, and folds away once one
-  // exists — which can happen after the first render, when the dish's GPS arrives.
-  // Keyed on the has-location boolean, so a GPS refresh mid-edit does not fold it.
-  const hasLocation = observerLocation !== null;
-  // Whether the picker is open is the user's to say, but only for the location
-  // they said it about: the choice carries the has-location it was made under, so
-  // gaining or losing a location falls back to the default for the new one
-  // instead of keeping a decision that was about the old one.
-  const [pickerChoice, setPickerChoice] = useState<{ hasLocation: boolean; open: boolean } | null>(
-    null,
-  );
-  const changingLocation =
-    pickerChoice !== null && pickerChoice.hasLocation === hasLocation
-      ? pickerChoice.open
-      : !hasLocation;
-  const setChangingLocation = (open: boolean) => setPickerChoice({ hasLocation, open });
   const snapshots = useObstructionSnapshots();
   const [scrubIndex, setScrubIndex] = useState<number | null>(null); // null = live
 
@@ -134,6 +95,9 @@ export function SatelliteView({
     ],
   );
 
+  const { scene, unsupported, hasSurvey, rotating, setRotating, domeShown, setDomeShown } =
+    useSkyScene(canvasRef, survey, trimmed);
+
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
@@ -142,149 +106,29 @@ export function SatelliteView({
     return () => removeEventListener("keydown", onKeyDown);
   }, [onClose]);
 
-  // Build once, when a survey first exists. `survey` is a new object on every
-  // status poll, so depending on it directly would tear the scene down and stand
-  // a new one up roughly once a second — hence the ref plus a boolean trigger.
-  const surveyRef = useRef(survey);
+  // The live constellation and serving beam belong to the live sky: they go
+  // quiet while viewing history, and the beam (the dish's live link) while the
+  // dish isn't answering.
+  const showLive = !viewingHistory && !stale;
   useEffect(() => {
-    surveyRef.current = survey;
-  }, [survey]);
-  const hasSurvey = survey !== null;
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    const first = surveyRef.current;
-    if (!canvas || !first) return;
-    const built = createSkyScene(canvas, first, {
-      buildSatelliteMesh: () => buildSatellite("distant"),
-      trimUnmapped: domeTrimEnabled(),
-    });
-    if (!built) {
-      setUnsupported(true);
-      return;
-    }
-    setScene(built);
-    setRotating(built.isRotating());
-    setDomeShown(built.isDomeVisible());
-    return () => {
-      built.dispose();
-      setScene(null);
-    };
-  }, [hasSurvey]);
-
-  useEffect(() => {
-    if (survey) scene?.setSurvey(survey);
-  }, [scene, survey]);
-
-  useEffect(() => {
-    scene?.setTrimUnmapped(trimmed);
-  }, [scene, trimmed]);
-
-  // The constellation is the dish's live sky. It goes quiet while scrubbing
-  // history (no live map then) and while the dish is offline — a sky full of
-  // moving satellites with no live link reads as invented data, not telemetry.
-  useEffect(() => {
-    scene?.setSampler(viewingHistory || stale ? null : satellites.sampleSky);
-  }, [scene, viewingHistory, stale, satellites.sampleSky]);
-
-  // The beam marks the satellite the dish is serving from. It belongs to the live
-  // view only (scrubbed history has no live constellation), and with the dish not
-  // answering there is no live link to draw — so it goes quiet in both cases.
-  const servingCandidate = viewingHistory || stale ? null : satellites.stats.servingCandidate;
+    scene?.setSampler(showLive ? satellites.sampleSky : null);
+  }, [scene, showLive, satellites.sampleSky]);
+  const servingCandidate = showLive ? satellites.stats.servingCandidate : null;
   useEffect(() => {
     scene?.setServing(servingCandidate);
   }, [scene, servingCandidate]);
 
-  // Three DOM elements ride along with satellites: the serving one's name tag,
-  // and — on whatever was tapped — the selection ring and its callout. The scene
-  // reports each subject's screen position every frame and we write it straight
-  // onto the node; going through React state here would re-render at frame rate
-  // for no benefit.
-  //
-  // The ring belongs to the SELECTED satellite, so it has to ride the selected
-  // tracker. It once lived inside the label node below, which follows the
-  // serving satellite — so it marked the serving one no matter what was tapped.
   const servingName = stale ? null : (satellites.stats.servingCandidate?.name ?? null);
-  const selectedName = selected?.sky.name ?? null;
-  useEffect(() => {
-    if (!scene) return;
-    // Hiding is the scene's job: dropping a tracker reports null to it, and each
-    // report handler below already hides on null. So clearing the list here is
-    // all that scrubbing into history needs.
-    if (viewingHistory) {
-      scene.setTrackers([]);
-      return;
-    }
-    const trackers = [];
-    if (servingName) {
-      trackers.push({
-        name: servingName,
-        report: (at: ScreenPoint | null) => {
-          const node = labelRef.current;
-          if (!node) return;
-          if (!at || at.behind) {
-            node.style.opacity = "0";
-            return;
-          }
-          node.style.opacity = "1";
-          node.style.transform = `translate(${at.x}px, ${at.y}px)`;
-        },
-      });
-    }
-    if (selectedName) {
-      trackers.push({
-        name: selectedName,
-        report: (at: ScreenPoint | null) => {
-          const card = calloutRef.current;
-          const ring = ringRef.current;
-          if (!at || at.behind) {
-            if (card) card.style.display = "none";
-            if (ring) ring.style.display = "none";
-            return;
-          }
-          if (card) {
-            card.style.display = "block";
-            card.style.left = `${at.x + 14}px`;
-            card.style.top = `${at.y - 10}px`;
-          }
-          // Centred on the satellite itself, unlike the card beside it.
-          if (ring) {
-            ring.style.display = "block";
-            ring.style.transform = `translate(${at.x}px, ${at.y}px)`;
-          }
-        },
-      });
-    }
-    scene.setTrackers(trackers);
-    return () => scene.setTrackers([]);
-  }, [scene, servingName, selectedName, viewingHistory]);
-
-  useEffect(() => {
-    if (!scene) return;
-    scene.setOnPick(
-      viewingHistory
-        ? null
-        : (sky) => {
-            setSelected(sky ? { sky, isServing: sky.name === servingName } : null);
-          },
-    );
-    return () => scene.setOnPick(null);
-  }, [scene, viewingHistory, servingName]);
-
-  // Keep an open callout's numbers live, and close it once its satellite drops
-  // out of view — the same 1s cadence the dashboard's dome uses.
-  useEffect(() => {
-    if (!selectedName || !scene) return;
-    const timer = window.setInterval(() => {
-      const sky = scene.getSatellite(selectedName) ?? null;
-      setSelected(sky ? { sky, isServing: sky.name === servingName } : null);
-    }, 1000);
-    return () => window.clearInterval(timer);
-  }, [scene, selectedName, servingName]);
-
-  const site = observerLocation
-    ? `${observerLocation.latitudeDeg.toFixed(4)}, ${observerLocation.longitudeDeg.toFixed(4)}`
-    : null;
+  const selection = useSatelliteSelection(scene, viewingHistory, servingName);
+  const { selected } = selection;
+  useSatelliteOverlays(scene, {
+    servingName,
+    selectedName: selection.selectedName,
+    viewingHistory,
+    label: labelRef,
+    callout: calloutRef,
+    ring: ringRef,
+  });
 
   return (
     // Pinned to the dark token set regardless of the app theme: this is a night
@@ -308,72 +152,14 @@ export function SatelliteView({
           </p>
         </div>
 
-        <div
+        <SkySitePanel
           className={`pointer-events-auto flex flex-col gap-3.5 rounded-lg px-4 py-3.5 ${glassPanel}`}
-        >
-          <div className='flex items-baseline justify-between gap-2 text-[12px] font-medium text-muted-foreground'>
-            <span>{site ? t("satellite.site", { site }) : t("satellite.noLocation")}</span>
-            <span className='flex shrink-0 items-baseline gap-2.5'>
-              <button
-                type='button'
-                className={siteAction}
-                onClick={() => setChangingLocation(!changingLocation)}
-              >
-                {site ? t("satellite.change") : t("satellite.set")}
-              </button>
-              {site && (
-                <button
-                  type='button'
-                  className={siteAction}
-                  onClick={() => {
-                    onClearLocation();
-                    setChangingLocation(false);
-                  }}
-                >
-                  {t("satellite.clear")}
-                </button>
-              )}
-            </span>
-          </div>
-          <AnimatePresence initial={false}>
-            {changingLocation && (
-              <motion.div
-                key='location-setup'
-                initial={{ height: 0, opacity: 0 }}
-                animate={{ height: "auto", opacity: 1 }}
-                exit={{ height: 0, opacity: 0 }}
-                transition={{ duration: 0.28, ease: [0.4, 0, 0.2, 1] }}
-                // Cancels the column's gap, which would otherwise appear in full
-                // the moment this mounts and undercut the height animation. The
-                // real spacing is LocationSetup's own margin, inside the clip.
-                className='-mt-3.5 overflow-hidden'
-              >
-                <LocationSetup
-                  onLocationSaved={(location) => {
-                    onLocationSaved(location);
-                    setChangingLocation(false);
-                  }}
-                />
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          <ObstructionStats obstructionStats={obstructionStats} satellites={satellites} />
-
-          {/* The first open sits empty for 10–20s while the ephemerides download
-              and propagate. Say so rather than showing an unexplained empty sky. */}
-          {satellites.feedState === "loading" && <Loading message={t("satellite.loadingFeed")} />}
-          {/* Names whichever side actually failed, rather than blaming the user's
-              connection: the usual cause is the public data source being slow.
-              Either way the feed retries on its own, so neither asks for a reload. */}
-          {satellites.feedState === "error" && (
-            <Callout tone='error'>
-              {satellites.errorReason === "offline"
-                ? t("satellite.feedOffline")
-                : t("satellite.feedUnresponsive")}
-            </Callout>
-          )}
-        </div>
+          observerLocation={observerLocation}
+          obstructionStats={obstructionStats}
+          satellites={satellites}
+          onLocationSaved={onLocationSaved}
+          onClearLocation={onClearLocation}
+        />
 
         {/* Plain advice under the card, not a boxed callout — sits like the
             "Drag to orbit" hint below. Live view only: a scrubbed snapshot is a
@@ -425,7 +211,7 @@ export function SatelliteView({
         />
       )}
 
-      <SatelliteCallout ref={calloutRef} selected={selected} onClose={() => setSelected(null)} />
+      <SatelliteCallout ref={calloutRef} selected={selected} onClose={selection.clear} />
 
       <div className='absolute right-6 top-5 flex items-center gap-2'>
         <SkyControl

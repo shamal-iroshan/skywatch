@@ -15,14 +15,12 @@ import {
 } from "../components/obstruction/obstructionFrame";
 import { chooseServingCandidate, type ServingHold } from "../lib/servingSlot";
 import {
-  loadStarlinkTles,
   StarlinkTracker,
-  EphemerisError,
   SERVING_ELEVATION_FLOOR_DEG,
-  type EphemerisFailure,
   type ObserverLocation,
   type SatelliteSky,
 } from "../lib/satellites";
+import { EphemerisError, loadStarlinkTles, type EphemerisFailure } from "../lib/starlinkTles";
 
 const COARSE_PASS_MS = 60_000;
 const STATS_UPDATE_MS = 1_000;

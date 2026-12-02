@@ -1,17 +1,12 @@
-// Starlink constellation tracking from SpaceX's published ephemerides.
-// TLEs come from CelesTrak's supplemental set (SpaceX-supplied, via the
-// /celestrak proxy), cached in localStorage. SGP4 propagation via
-// satellite.js: a coarse pass over the whole constellation keeps a "near
-// sky" shortlist; a throttled fine pass gives live look angles for
-// everything actually above the horizon.
+// Starlink constellation tracking with SGP4 (satellite.js), from the elements
+// loaded by starlinkTles.ts. A coarse pass over the whole constellation keeps a
+// "near sky" shortlist; a throttled fine pass gives live look angles for
+// everything above the horizon.
 
 import * as satelliteJs from "satellite.js";
+import { cross, normalize, type Vec3 } from "./vec3";
+import type { TleRecord } from "./starlinkTles";
 
-// CelesTrak sends no CORS headers, so the dev server and desktop app fetch it
-// through a same-origin proxy prefix.
-const TLE_URL = "/celestrak/NORAD/elements/supplemental/sup-gp.php?FILE=starlink&FORMAT=tle";
-const TLE_CACHE_KEY = "skywatch-starlink-tles";
-const TLE_MAX_AGE_MS = 6 * 3_600_000;
 const COARSE_ELEVATION_FLOOR_DEG = -12; // keep sats about to rise
 const FINE_ELEVATION_FLOOR_DEG = 2;
 const FINE_PASS_THROTTLE_MS = 100;
@@ -101,105 +96,6 @@ export function advanceLookAngles(
     elevationDeg: (Math.asin(u / range) * 180) / Math.PI,
     rangeKm: range,
   };
-}
-
-type Vec3 = [number, number, number];
-const cross = (a: Vec3, b: Vec3): Vec3 => [
-  a[1] * b[2] - a[2] * b[1],
-  a[2] * b[0] - a[0] * b[2],
-  a[0] * b[1] - a[1] * b[0],
-];
-const normalise = (a: Vec3): Vec3 => {
-  const length = Math.hypot(a[0], a[1], a[2]) || 1;
-  return [a[0] / length, a[1] / length, a[2] / length];
-};
-
-interface TleRecord {
-  name: string;
-  line1: string;
-  line2: string;
-}
-
-/**
- * Which side of the fetch failed, because the two want different words in front
- * of the user: "offline" means the browser could not complete the request at
- * all, "source" means it reached CelesTrak and got back something unusable.
- * Guessing between them is how you end up telling someone with working internet
- * to check their internet.
- */
-export type EphemerisFailure = "offline" | "source";
-
-export class EphemerisError extends Error {
-  constructor(
-    readonly reason: EphemerisFailure,
-    message: string,
-  ) {
-    super(message);
-    this.name = "EphemerisError";
-  }
-}
-
-/** The cached copy and its age, whether or not it is still fresh. */
-function readCachedTles(): { text: string; fetchedAtMs: number } | null {
-  try {
-    const cached = localStorage.getItem(TLE_CACHE_KEY);
-    if (!cached) return null;
-    const parsed = JSON.parse(cached) as { fetchedAtMs: number; text: string };
-    return typeof parsed.text === "string" ? parsed : null;
-  } catch {
-    return null; // corrupt cache — refetch
-  }
-}
-
-export async function loadStarlinkTles(): Promise<TleRecord[]> {
-  const cached = readCachedTles();
-  let tleText = cached && Date.now() - cached.fetchedAtMs < TLE_MAX_AGE_MS ? cached.text : null;
-
-  if (!tleText) {
-    try {
-      const tleResponse = await fetch(TLE_URL);
-      if (!tleResponse.ok) {
-        throw new EphemerisError("source", `TLE fetch failed: HTTP ${tleResponse.status}`);
-      }
-      const fetched = await tleResponse.text();
-      if (!fetched.includes("\n1 ")) {
-        throw new EphemerisError("source", "TLE fetch returned unexpected content");
-      }
-      tleText = fetched;
-      try {
-        localStorage.setItem(
-          TLE_CACHE_KEY,
-          JSON.stringify({ fetchedAtMs: Date.now(), text: fetched }),
-        );
-      } catch {
-        // storage full — run uncached
-      }
-    } catch (error) {
-      // Orbits drift slowly enough that a stale set still beats an empty sky:
-      // yesterday's elements put a satellite a little off, no elements put it
-      // nowhere. Only report failure when there is nothing to fall back on.
-      if (cached) {
-        tleText = cached.text;
-      } else if (error instanceof EphemerisError) {
-        throw error;
-      } else {
-        // fetch() itself rejected — DNS, offline, blocked, connection dropped.
-        throw new EphemerisError("offline", `TLE fetch could not be made: ${String(error)}`);
-      }
-    }
-  }
-
-  const lines = tleText.split(/\r?\n/);
-  const tleRecords: TleRecord[] = [];
-  for (let lineIndex = 0; lineIndex + 2 < lines.length + 1; lineIndex += 3) {
-    const name = lines[lineIndex]?.trim();
-    const line1 = lines[lineIndex + 1];
-    const line2 = lines[lineIndex + 2];
-    if (name && line1?.startsWith("1 ") && line2?.startsWith("2 ")) {
-      tleRecords.push({ name, line1, line2 });
-    }
-  }
-  return tleRecords;
 }
 
 const FORECAST_OFFSETS_MINUTES = [5, 10, 15, 20, 25, 30];
@@ -334,13 +230,13 @@ export class StarlinkTracker {
     velocity: Vec3,
     gmst: number,
   ): SatelliteAttitude | undefined {
-    const radial = normalise(position);
+    const radial = normalize(position);
     const crossTrack = cross(position, velocity);
     // Degenerate only if r and v are parallel, which no real orbit produces —
     // but a zeroed velocity from a decayed TLE would, so guard rather than
     // emit a NaN basis that would silently corrupt every vertex downstream.
     if (Math.hypot(crossTrack[0], crossTrack[1], crossTrack[2]) < 1e-9) return undefined;
-    const normal = normalise(crossTrack);
+    const normal = normalize(crossTrack);
     const alongTrack = cross(normal, radial);
     return {
       radial: this.toEnu(radial, gmst),

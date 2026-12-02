@@ -35,24 +35,21 @@ export interface Preferences {
   notifications: boolean | null;
 
   /**
-   * Whether the live ↓/↑ throughput readout is shown — in the macOS menu bar
-   * beside the tray icon, or drawn into the tray icon on Windows and Linux. One
-   * preference, whichever surface the host has. A desktop-only display choice
-   * with no history anywhere else, so unlike `notifications` it is a plain
-   * boolean. (The stored key keeps this name even though the readout isn't
-   * menu-bar only — renaming it would orphan the value in existing settings files.)
+   * Whether the live ↓/↑ throughput readout is shown in the macOS menu bar beside
+   * the tray icon. Ignored on Windows and Linux, which show only the app icon
+   * (an in-icon readout shipped in 1.0.2–1.1.0 and was removed). A desktop-only
+   * display choice with no history anywhere else, so unlike `notifications` it is
+   * a plain boolean.
    */
   menuBarThroughput: boolean;
 
-  /** Windows only: the floating, draggable ↓/↑ widget, separate from the tray
-   *  readout. Off unless chosen. */
+  /** Windows only: the floating, draggable ↓/↑ widget. Off unless chosen. */
   throughputWidget: boolean;
 
   /**
-   * Set once the tray readout rules below have been applied to this file. Before
-   * it, Windows and Linux defaulted the readout off (Windows showed it only as the
-   * floating widget); the first launch after the change turns the readout on and
-   * carries a Windows "on" over to `throughputWidget`.
+   * Set once the migration below has been applied to this file. Before 1.0.2 a
+   * Windows "on" for `menuBarThroughput` meant the floating widget; the first
+   * launch after that carries it over to `throughputWidget`.
    */
   trayReadoutMigrated: boolean;
 

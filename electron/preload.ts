@@ -100,26 +100,29 @@ contextBridge.exposeInMainWorld("skywatch", {
       ipcRenderer.off(NOTIFICATION_STATE_CHANNEL, handler);
     };
   },
-  // The live throughput readout — the macOS menu-bar title, or the rates drawn into
-  // the tray icon on Windows and Linux. Owned by main because main owns the tray
-  // the readout rides on.
-  menuBarThroughput: (): Promise<boolean> => ipcRenderer.invoke("get-menubar-throughput"),
-  setMenuBarThroughput: (on: boolean): Promise<boolean> =>
-    ipcRenderer.invoke("set-menubar-throughput", on),
-  // The window's live dish throughput, forwarded to the readout so it shows
-  // the same number the dashboard does. Fire-and-forget: it fires once a
-  // second and the readout is cosmetic, so nothing waits on it.
+  // The window's live dish throughput, forwarded to the readouts (macOS menu bar,
+  // Windows floating widget) so they show the same number the dashboard does.
+  // Fire-and-forget: it fires once a second and the readout is cosmetic.
   reportThroughput: (downBps: number, upBps: number): void => {
     ipcRenderer.send("report-throughput", downBps, upBps);
   },
-  onMenuBarThroughput: (listener: (on: boolean) => void): (() => void) => {
-    const handler = (_event: unknown, on: boolean): void => listener(on);
-    ipcRenderer.on(MENUBAR_THROUGHPUT_CHANNEL, handler);
-    return () => {
-      ipcRenderer.off(MENUBAR_THROUGHPUT_CHANNEL, handler);
-    };
-  },
-  // Windows only: the floating ↓/↑ widget, a separate opt-in from the tray readout.
+  // macOS only: the live readout beside the menu-bar icon. Owned by main because
+  // main owns the tray it rides on. Windows and Linux show just the icon.
+  ...(process.platform === "darwin"
+    ? {
+        menuBarThroughput: (): Promise<boolean> => ipcRenderer.invoke("get-menubar-throughput"),
+        setMenuBarThroughput: (on: boolean): Promise<boolean> =>
+          ipcRenderer.invoke("set-menubar-throughput", on),
+        onMenuBarThroughput: (listener: (on: boolean) => void): (() => void) => {
+          const handler = (_event: unknown, on: boolean): void => listener(on);
+          ipcRenderer.on(MENUBAR_THROUGHPUT_CHANNEL, handler);
+          return () => {
+            ipcRenderer.off(MENUBAR_THROUGHPUT_CHANNEL, handler);
+          };
+        },
+      }
+    : {}),
+  // Windows only: the floating ↓/↑ widget, an opt-in.
   ...(process.platform === "win32"
     ? {
         throughputWidget: (): Promise<boolean> => ipcRenderer.invoke("get-throughput-widget"),

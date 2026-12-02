@@ -35,10 +35,9 @@ import { badgeModeHost, DEFAULT_BADGE_MODE, type BadgeMode } from "../../lib/bad
 import { displayName, isClientDevice } from "../network/networkFormat";
 import type { WifiClientJson } from "@core/dishClient";
 
-/** The desktop host's throughput-readout bridge, exposed only in the macOS and
- *  Windows desktop apps (the preload gates it on those platforms). Null everywhere
- *  else — a browser tab, the extension, Linux — which is what keeps the row from
- *  rendering there. A dev run shows it too: the toggle and the window-open readout
+/** The desktop host's menu-bar readout bridge, exposed only in the macOS desktop
+ *  app (the preload gates it). Null everywhere else — a browser tab, Windows,
+ *  Linux — which is what keeps the row from rendering there. A dev run shows it too: the toggle and the window-open readout
  *  work, and only the window-closed feed is dark, since the recorder that drives it
  *  runs solely in the packaged app. */
 function menuBarHost() {
@@ -397,15 +396,8 @@ export function AppSettingsTab({ clients }: { clients: WifiClientJson[] }) {
   const hideTrayIcon = useHideTrayIcon();
   const trayStyle = useTrayIconStyle();
   const throughputWidget = useThroughputWidget();
-  // The readout lives in the menu bar on macOS, the taskbar's tray on Windows and
-  // the system tray on Linux; name whichever this host is.
-  const platform = window.skywatch?.platform;
-  const surface =
-    platform === "darwin"
-      ? t("settings.menuBar")
-      : platform === "win32"
-        ? t("settings.taskbar")
-        : t("settings.systemTray");
+  // The readout is macOS-only (the menu bar); the bridge omits it elsewhere.
+  const surface = t("settings.menuBar");
 
   return (
     <>

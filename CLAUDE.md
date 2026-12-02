@@ -120,19 +120,14 @@ The router has rebooted under polling load. Reuse the existing status feed.
   as an amber badge beside the connection status (`dashboard/WeatherStatus.tsx`, lookup in
   `dashboard/weatherAlert.ts`; add keys to `WEATHER_ALERT_KEYS` to widen it). Warnings use
   the `--status-warn` amber token, not the teal accent.
-- Throughput readout (pref `menuBarThroughput`, on by default everywhere): macOS prints it
-  beside the menu-bar icon via `Tray.setTitle` (macOS-only API). Windows and Linux draw it
-  **into the tray icon** with a 4×7 pixel font (`electron/trayReadout.ts`): blue top row =
-  download, orange bottom row = upload, right-aligned, in Mb/s; no arrows (they made the
-  text too small to read at GNOME's 16–22 px); the tooltip shows "↓ … ↑ …" with units
-  (not on Linux: GNOME shows no tray tooltips, so it stays "Skywatch"). Both get a 16px image
-  plus a 2x representation; a bare 32px image on Linux made GNOME's hover highlight oval.
-  Repaints only when the figures change, and never while the tray menu is open
-  (`trayMenuOpen`, set by the menu's `menu-will-show`/`menu-will-close`, 60 s safety):
-  per-second icon/tooltip updates made the open menu flicker on Ubuntu (1.0.2).
-- Windows also keeps the old floating pill (`throughputWidget.ts`) as a separate opt-in pref
-  `throughputWidget`. `trayReadoutMigrated` turned the readout on once for older
-  Windows/Linux settings files.
+- Throughput readout (pref `menuBarThroughput`) is **macOS only**: printed beside the
+  menu-bar icon via `Tray.setTitle`. Windows and Linux show just the app icon in the tray
+  (an in-icon pixel-font readout shipped in 1.0.2–1.1.0 and was removed as buggy; don't
+  bring it back). The tray tooltip never changes while the tray menu is open
+  (`trayMenuOpen`, set by the menu's `menu-will-show`/`menu-will-close`, 60 s safety);
+  Linux keeps the tooltip fixed at "Skywatch" (GNOME shows none anyway).
+- Windows also keeps the old floating pill (`throughputWidget.ts`) as an opt-in pref
+  `throughputWidget`. `trayReadoutMigrated` carried an old Windows "on" over to it.
 - Windows hides new tray icons in the overflow (^) by default; users must pin it.
 - Tray menu: macOS/Windows pop it up on right-click (`popUpContextMenu`). Linux
   (AppIndicator, e.g. Ubuntu) never emits click/right-click, so there the menu is attached

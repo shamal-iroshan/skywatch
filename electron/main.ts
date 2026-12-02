@@ -58,7 +58,6 @@ import {
   paintThroughputWidget,
   hideThroughputWidget,
 } from "./throughputWidget";
-import { compactMbps, renderReadout } from "./trayReadout";
 import { setUpdateChecks, skipUpdate, startUpdateChecks, updateState } from "./updateCheck";
 import type { UpdateState } from "../core/updateCheck";
 
@@ -166,12 +165,9 @@ let notifyReasonItem: MenuItem | null = null;
 let throughputItem: MenuItem | null = null;
 let hideIconItem: MenuItem | null = null;
 let widgetItem: MenuItem | null = null;
-// What the Windows/Linux tray icon currently shows: the rates it was drawn for,
-// or null for the app icon. Repainted only when the drawn figures change.
-let trayReadoutKey: string | null = null;
 let trayToolTip: string | null = null;
-// Linux redraws an open tray menu whenever the icon or tooltip changes, so the
-// once-a-second readout made it flicker. While the menu is open the readout holds
+// Linux redraws an open tray menu whenever the icon or tooltip changes, so a
+// once-a-second change made it flicker. While the menu is open the tooltip holds
 // still. A safety timer lets it go again in case the close event never arrives.
 let trayMenuOpen = false;
 let trayMenuOpenTimer: ReturnType<typeof setTimeout> | null = null;
@@ -179,10 +175,9 @@ const TRAY_MENU_HOLD_MAX_MS = 60_000;
 // Rebuilt when the update state changes, so the update item can come and go.
 let trayMenu: Menu | null = null;
 
-// The live throughput readout, on every platform: the macOS menu-bar title, or on
-// Windows and Linux the rates drawn into the tray icon itself (trayReadout.ts).
-// Windows can also show the floating widget (throughputWidget.ts) as its own
-// opt-in. Registered in dev too, but the window-closed feed is dark there since
+// The live throughput readout: the macOS menu-bar title. Windows and Linux show
+// only the app icon in the tray; Windows can show the floating widget
+// (throughputWidget.ts) as its own opt-in. Registered in dev too, but the window-closed feed is dark there since
 // its recorder runs only in the packaged app.
 const THROUGHPUT_TICK_MS = 1_000;
 // Older than this, the feed is dead and the readout falls back to 0. Kept above
@@ -328,46 +323,21 @@ function macTrayImage() {
   return image;
 }
 
-/** The Windows/Linux tray image when no readout replaces it: the app icon. */
+/** The Windows/Linux tray image: the app icon. */
 function appTrayImage() {
   const image = nativeImage.createFromPath(iconPath);
   return image.isEmpty() ? image : image.resize({ width: 18, height: 18 });
 }
 
-/** The ↓/↑ rates drawn as the tray icon: a 16px image with a 2x representation for
- *  high-DPI panels. Linux once got the bare 32px drawing, which GNOME drew larger
- *  than the 18px app icon, stretching the hover highlight into an oval. */
-function readoutTrayImage(downBps: number, upBps: number) {
-  const large = renderReadout(downBps, upBps, 2);
-  const small = renderReadout(downBps, upBps, 1);
-  const image = nativeImage.createFromBitmap(small.buffer, {
-    width: small.width,
-    height: small.height,
-    scaleFactor: 1,
-  });
-  image.addRepresentation({
-    scaleFactor: 2,
-    buffer: nativeImage
-      .createFromBitmap(large.buffer, { width: large.width, height: large.height })
-      .toPNG(),
-  });
-  return image;
-}
-
-/** Windows/Linux: show the readout as the tray icon, or put the app icon back
- *  (rates null). setImage only runs when the drawn figures change. */
-function paintTrayReadout(rates: { downBps: number; upBps: number } | null): void {
-  if (tray === null) return;
-  const key = rates ? `${compactMbps(rates.downBps)}/${compactMbps(rates.upBps)}` : null;
-  if (key === trayReadoutKey || trayMenuOpen) return;
-  trayReadoutKey = key;
-  tray.setImage(rates ? readoutTrayImage(rates.downBps, rates.upBps) : appTrayImage());
+/** The macOS menu-bar readout: the preference, honoured only where Tray.setTitle
+ *  exists. Windows and Linux keep the plain app icon. */
+function menuBarReadoutOn(): boolean {
+  return process.platform === "darwin" && preferences().menuBarThroughput;
 }
 
 /** Whether anything is showing the live rates, so the feed has to keep running. */
 function throughputReadoutWanted(): boolean {
-  const prefs = preferences();
-  return prefs.menuBarThroughput || (process.platform === "win32" && prefs.throughputWidget);
+  return menuBarReadoutOn() || (process.platform === "win32" && preferences().throughputWidget);
 }
 
 function createTray(): void {
@@ -477,19 +447,18 @@ function buildTrayMenu(): Menu {
       enabled: false,
       visible: false,
     },
-    // The label names the surface the readout lands on per platform.
-    {
-      id: THROUGHPUT_ITEM_ID,
-      label:
-        process.platform === "darwin"
-          ? t("desktop.showThroughputMenuBar")
-          : process.platform === "win32"
-            ? t("desktop.showThroughputTaskbar")
-            : t("desktop.showThroughputTray"),
-      type: "checkbox" as const,
-      checked: preferences().menuBarThroughput,
-      click: (item: MenuItem) => setPreference("menuBarThroughput", item.checked),
-    },
+    // macOS only: Tray.setTitle has no Windows/Linux equivalent.
+    ...(process.platform === "darwin"
+      ? [
+          {
+            id: THROUGHPUT_ITEM_ID,
+            label: t("desktop.showThroughputMenuBar"),
+            type: "checkbox" as const,
+            checked: preferences().menuBarThroughput,
+            click: (item: MenuItem) => setPreference("menuBarThroughput", item.checked),
+          },
+        ]
+      : []),
     ...(process.platform === "win32"
       ? [
           {
@@ -559,12 +528,12 @@ function applyTrayIcon(): void {
 
 /** Paint every readout from the latest throughput, or clear the ones that are off.
  *  A stale sample (dish unreachable) reads as 0, not a frozen value. macOS writes
- *  the tray title; Windows and Linux draw the rates into the tray icon; Windows
- *  can also drive the floating widget. The tooltip carries the full units. */
+ *  the tray title; Windows can drive the floating widget. Windows and Linux keep
+ *  the plain app icon. The tooltip carries the full units. */
 function applyMenuBarThroughput(): void {
   if (tray === null) return;
   const prefs = preferences();
-  const trayOn = prefs.menuBarThroughput;
+  const trayOn = menuBarReadoutOn();
   const widgetOn = process.platform === "win32" && prefs.throughputWidget;
   // Written only on change: this runs every second, and touching a menu item is
   // not free on every platform.
@@ -588,8 +557,6 @@ function applyMenuBarThroughput(): void {
     } else {
       tray.setTitle("");
     }
-  } else {
-    paintTrayReadout(trayOn ? { downBps, upBps } : null);
   }
 
   // GNOME's tray shows no tooltips, and a per-second tooltip change is one more
@@ -837,14 +804,16 @@ function registerNotificationHandler(): void {
   onPreferencesChanged(publishNotificationState);
 }
 
-/** The window's control over the throughput readout, on every platform, plus the
- *  Windows-only floating widget (absent elsewhere, so its settings row is too). */
+/** The window's control over the macOS menu-bar readout, plus the Windows-only
+ *  floating widget (each absent elsewhere, so its settings row is too). */
 function registerMenuBarThroughputHandler(): void {
-  ipcMain.handle("get-menubar-throughput", () => preferences().menuBarThroughput);
-  ipcMain.handle("set-menubar-throughput", (_event, on: boolean) => {
-    setPreference("menuBarThroughput", on === true);
-    return preferences().menuBarThroughput;
-  });
+  if (process.platform === "darwin") {
+    ipcMain.handle("get-menubar-throughput", () => preferences().menuBarThroughput);
+    ipcMain.handle("set-menubar-throughput", (_event, on: boolean) => {
+      setPreference("menuBarThroughput", on === true);
+      return preferences().menuBarThroughput;
+    });
+  }
   if (process.platform === "win32") {
     ipcMain.handle("get-throughput-widget", () => preferences().throughputWidget);
     ipcMain.handle("set-throughput-widget", (_event, on: boolean) => {

@@ -173,10 +173,3 @@ export class ThroughputTracker {
     }
   }
 }
-
-/**
- * The interval each rate is measured over — the router's refresh period, not a
- * smoothing window, because there is no smoothing. Exported so a caller can say
- * what the number means.
- */
-export const RATE_WINDOW_MS = REFRESH_PERIOD_MS;

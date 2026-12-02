@@ -10,9 +10,9 @@
 //
 // This displays alerts, and announces them through announceAlert: the in-app
 // chime whenever its own window is in front, and — only in a plain browser tab —
-// the OS notification when it is not. A host with its own always-on process (the
-// desktop main, the extension worker) owns that away-notification, posting it
-// itself and holding it back while a window is in front — see hostAnnouncesAlerts.
+// the OS notification when it is not. In the desktop app the main process owns
+// that away-notification, posting it itself and holding it back while a window
+// is in front — see hostAnnouncesAlerts.
 // Whether an alert is worth interrupting someone for is neither decision: `notify`
 // on the definition in core/alertDefinitions.ts is, so every host agrees about it.
 
@@ -286,8 +286,8 @@ export function useDeviceAlerts(
   //
   // announceAlert routes by where the user is: the in-app chime when this window
   // is in front (the sound control alone governs it), the OS notification when it
-  // is not. On a host with its own always-on process — the desktop main, the
-  // extension worker — that process posts the away-notification itself, so this
+  // is not. In the desktop app the main process posts the away-notification
+  // itself, so this
   // effect only ever sounds the chime for the window it lives in; there is no
   // double, because the host suppresses its own notification while the window is
   // in front.

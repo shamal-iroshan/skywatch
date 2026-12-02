@@ -9,17 +9,16 @@ import { setCloudHost } from "./lib/cloudHost.ts";
 import { bindNotifications } from "./lib/notifications.ts";
 import { setRecorderInProcess } from "./lib/apiHost.ts";
 import { setRouterAddressHost } from "./lib/routerAddressHost.ts";
-import { setSelfDeviceHost } from "./lib/selfDeviceHost.ts";
 
 // The Electron preload exposes window.skywatch. Marking the root lets the desktop
 // build reserve space for the macOS traffic lights and make its top bar draggable,
-// without affecting the browser or extension.
+// without affecting a browser tab.
 const desktop = window.skywatch;
 if (desktop) {
   document.documentElement.dataset.host = "electron";
   // The desktop app's session lives in the main process, so its cloud calls and
-  // its sign-in both go over the preload bridge — not to whatever origin served
-  // this page. The extension binds its own pair here in the same way.
+  // its sign-in both go over the preload bridge, not to whatever origin served
+  // this page.
   setCloudHost({
     // An AbortSignal cannot cross the bridge; main answers a single request and
     // the caller drops a reply it no longer wants.
@@ -65,30 +64,6 @@ if (import.meta.env.DEV || !desktop) {
       });
       if (!response.ok) return { ok: false, reason: "invalid" };
       return { ok: true, addresses: await response.json() };
-    },
-  });
-}
-
-// The server answering /api sees the proxy hop, not the browser, so the device
-// this runs on is whichever roster entry the user named, and that server holds it.
-if (!desktop && !import.meta.env.DEV) {
-  setSelfDeviceHost({
-    read: async () => {
-      try {
-        const response = await fetch("/api/self-device");
-        if (!response.ok) return null;
-        return ((await response.json()) as { clientId: number | null }).clientId;
-      } catch {
-        return null;
-      }
-    },
-    write: async (clientId) => {
-      const response = await fetch("/api/self-device", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ clientId }),
-      });
-      if (!response.ok) throw new Error("could not save");
     },
   });
 }

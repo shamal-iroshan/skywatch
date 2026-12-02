@@ -46,8 +46,7 @@ export interface CloudHandlerOptions extends DeviceWriteHooks {
   readCookie?: () => string | null;
   writeCookie?: (cookie: string) => void;
   clearCookie?: () => void;
-  /** Pause before retrying after a session miss. On the extension a just-set
-   *  cookie needs a moment before fetches carry it. Tests pass 0. */
+  /** Pause before retrying after a session miss. Tests pass 0. */
   retryDelayMs?: number;
   /** Time limit for each device call through the gateway. */
   deviceCallTimeoutMs?: number;

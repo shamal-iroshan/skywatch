@@ -16,9 +16,8 @@ import { SpinLoader } from "../loaders/SpinLoader";
 const cardClass = "mt-2.5 flex flex-col gap-3 rounded-lg border border-hairline bg-transparent p-4";
 
 export function ConnectAccount({ onConnected }: { onConnected: () => void }) {
-  // Ask the host what it can do, not which host it is: the desktop app signs in
-  // through its main process, the extension will through its background worker,
-  // and the browser answers undefined because it genuinely cannot.
+  // The desktop app signs in through its main process; a browser tab can't read
+  // starlink.com's cookies, so it has no sign-in and asks for a pasted session.
   const signIn = cloudSignIn();
   return signIn ? (
     <SignInConnect signIn={signIn} onConnected={onConnected} />

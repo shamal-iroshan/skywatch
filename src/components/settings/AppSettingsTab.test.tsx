@@ -12,7 +12,7 @@ beforeEach(() => {
 
 describe("AppSettingsTab", () => {
   test("renders the app settings, with no language picker", async () => {
-    render(<AppSettingsTab clients={[]} />);
+    render(<AppSettingsTab />);
     await expect
       .element(page.getByText("How times are shown across the app", { exact: true }))
       .toBeInTheDocument();
@@ -20,7 +20,7 @@ describe("AppSettingsTab", () => {
   });
 
   test("the time format starts on Automatic and switches the app to a 24-hour clock", async () => {
-    render(<AppSettingsTab clients={[]} />);
+    render(<AppSettingsTab />);
     await expect
       .element(page.getByText("How times are shown across the app", { exact: true }))
       .toBeInTheDocument();

@@ -2,7 +2,7 @@
 //
 // Every host polls the same two devices and then faces the same question: what
 // changed since the last reading? Answering it separately in each — the
-// recorder, the extension's drain, the browser's alert hook — is what lets the
+// recorder and the browser's alert hook — is what lets the
 // live panel and the history log describe one event two ways: the recorder logs
 // the dish's latched noEthernetLink flag while the panel, knowing the firmware
 // lies about it, hides it.
@@ -62,8 +62,8 @@ export interface SystemReading {
 
 /**
  * What a host saw this cycle. Each part is optional — a host reports only what
- * it actually asked. The extension's drain polls the router on its own schedule;
- * the browser learns about the recorder and nothing else.
+ * it actually asked (the browser, for example, learns about the recorder and
+ * nothing else).
  */
 export interface AlertObservation {
   dish?: DishReading;

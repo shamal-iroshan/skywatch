@@ -83,11 +83,9 @@ export function createSession(options: SessionOptions) {
   }
 
   /**
-   * Run calls with a valid token, recovering from one session miss. A miss
-   * happens when the token expires mid-flight, or (on the extension) when a
-   * just-installed cookie hasn't reached this fetch yet. Either way: pause, force
-   * a refresh, try once more. A truly dead session fails again and surfaces as
-   * "not connected".
+   * Run calls with a valid token, recovering from one session miss (the token
+   * expiring mid-flight): pause, force a refresh, try once more. A truly dead
+   * session fails again and surfaces as "not connected".
    */
   async function withFreshCookie<T>(
     run: (cookie: string) => Promise<T>,

@@ -8,7 +8,7 @@ interface RouterAddress {
   routerDefault: string;
 }
 
-// Exposed by the Electron preload bridge; absent in the browser and extension.
+// Exposed by the Electron preload bridge; absent in a browser tab.
 interface Window {
   skywatch?: {
     versions: { electron: string; chrome: string };

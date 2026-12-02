@@ -15,7 +15,6 @@ import { useRadioTemps } from "../../hooks/useRadioTemps";
 import { useSelfIdentity } from "../../hooks/useSelfIdentity";
 import { useRememberSelfDevice } from "../../hooks/useRememberSelfDevice";
 import { matchesSelf, selfIdentified } from "../../lib/selfIdentity";
-import { selfDeviceHost } from "../../lib/selfDeviceHost";
 import {
   accountRosterNoticeDismissed,
   setAccountRosterNoticeDismissed,
@@ -99,7 +98,7 @@ function NetworkPanelBody({
   // while the panel is mounted (i.e. the Network panel is open).
   const radio = useRadioTemps();
   // The viewer's own address(es), to flag "This device" in the list.
-  const { self, resolved: selfResolved } = useSelfIdentity();
+  const { self } = useSelfIdentity();
   useRememberSelfDevice(network.clients, network.clientsSource, self);
   // The odometer's records, for the split-record question below the device list.
   // The rows themselves come from the router and know nothing about stored totals.
@@ -113,7 +112,6 @@ function NetworkPanelBody({
   // connection fault, and sending someone to sign in over one is a dead end.
   const accountUnavailable = cloudStatus !== "loading" && cloudStatus !== "ready";
   const needsAccount = cloudStatus === "not-connected";
-  const needsSelfDevice = selfDeviceHost() !== null && selfResolved && !selfIdentified(self);
 
   /** The LAN is silent and the account is answering in its place. */
   const viaCloud = network.clientsSource === "cloud";
@@ -309,16 +307,10 @@ function NetworkPanelBody({
               />
             ))}
           </ListSection>
-          {(accountUnavailable || needsSelfDevice) && (
+          {accountUnavailable && (
             <Callout tone='info' iconSeverity='warn' className='mt-2.5'>
               <Trans
-                i18nKey={
-                  accountUnavailable && needsSelfDevice
-                    ? "network.pauseDisabledBoth"
-                    : accountUnavailable
-                      ? "network.pauseDisabledAccount"
-                      : "network.pauseDisabledSelf"
-                }
+                i18nKey='network.pauseDisabledAccount'
                 values={{
                   action: needsAccount ? t("network.signIn") : t("network.reconnect"),
                 }}
@@ -328,13 +320,6 @@ function NetworkPanelBody({
                       type='button'
                       className={inlineLinkButton}
                       onClick={() => requestPanel("account")}
-                    />
-                  ),
-                  settings: (
-                    <button
-                      type='button'
-                      className={inlineLinkButton}
-                      onClick={() => requestPanel("settings", "app")}
                     />
                   ),
                 }}

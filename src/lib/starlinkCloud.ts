@@ -2,8 +2,8 @@
 // Supported router mutations use the same optional session through cloudHost,
 // while their request payloads are prepared by the trusted host from LAN state.
 //
-// The UI only ever talks to /cloud/* (served by the host's cloud binding — the
-// Vite dev proxy, Electron main, the extension background worker later). It
+// The UI only ever talks to /cloud/* (served by the Vite dev proxy or Electron
+// main). It
 // never touches starlink.com directly, and it never picks a host: cloudHost.ts
 // decides how a /cloud/* call is carried. Transport is deliberately separate
 // from the historian: this needs internet + the account session, nothing about
@@ -59,16 +59,6 @@ export interface CloudServiceLine {
     startDate?: string;
   };
   userTerminals?: CloudTerminal[];
-}
-
-export interface CloudPayment {
-  amount?: number;
-  isoCurrencyCode?: string;
-  status?: string;
-  paymentMethod?: string;
-  description?: string;
-  paidDate?: string | null;
-  paymentDate?: string | null;
 }
 
 export interface DishTelemetry {
@@ -335,14 +325,4 @@ export function formatAllowance(usageLimitGB: number | undefined): string {
   if (!usageLimitGB) return "—";
   const tb = usageLimitGB / 1000;
   return `${Number.isInteger(tb) ? tb : tb.toFixed(1)} TB`;
-}
-
-/** Minor-unit currency amount (57000 = ₦57,000) → localized string. */
-export function formatMoney(amount: number | undefined, currency: string | undefined): string {
-  if (amount == null || !currency) return "—";
-  try {
-    return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(amount);
-  } catch {
-    return `${amount.toLocaleString()} ${currency}`;
-  }
 }

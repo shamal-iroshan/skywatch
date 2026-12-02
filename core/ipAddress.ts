@@ -2,9 +2,9 @@
 // it should forward to.
 //
 // Validation is deliberately narrow — a literal IPv4 or IPv6 address, nothing
-// else. A hostname would need a resolver, and every host here (a service worker,
-// the Electron main process, a launchd service) resolves differently or not at
-// all; accepting one would mean four behaviours wearing one setting's name.
+// else. A hostname would need a resolver, and each host here (the Electron main
+// process, the dev server, a launchd service) resolves differently; accepting
+// one would mean several behaviours wearing one setting's name.
 
 /** What a host answers when asked where it dials the router. The default rides
  *  along so a window can show it as a placeholder without keeping its own copy. */

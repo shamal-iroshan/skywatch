@@ -7,9 +7,8 @@
 // thermal episode touching it. Nothing here asks a device anything: every
 // figure comes from recordings the host already holds.
 //
-// Pure and IO-free so the desktop recorder and the extension's worker produce
-// the same report from the same inputs, and the dashboard can match a report
-// to the event row that owns it with the same rule in every host.
+// Pure and IO-free, so the recorder and the dashboard match a report to the
+// event row that owns it with the same rule.
 
 import {
   canonicalCause,

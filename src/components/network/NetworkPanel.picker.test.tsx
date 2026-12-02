@@ -38,7 +38,6 @@ vi.mock("../../hooks/useClientTotals", () => ({
     writeError: null,
     answerMerge: () => {},
     unavailable: false,
-    selfDeviceIdentified: true,
     remove: async () => {},
     clear: async () => {},
   }),

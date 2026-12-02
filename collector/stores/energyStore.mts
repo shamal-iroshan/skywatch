@@ -18,18 +18,12 @@ import {
   writeJsonLinesAtomically,
 } from "./jsonLinesFile.mts";
 import {
-  foldSamplesToMinutes,
   foldMinutesToMonths,
   monthKeyOf,
   startOfYearSec,
   type MinuteBucket,
   type MonthBucket,
 } from "../../core/energyBuckets.ts";
-
-// The fold primitives and bucket shapes are shared with the extension, so they
-// live in core; re-exported here because this store and the historian have
-// always reached for them by this name.
-export { foldSamplesToMinutes, type MinuteBucket, type MonthBucket };
 
 export class EnergyStore {
   private maxWrittenMinute = -1;

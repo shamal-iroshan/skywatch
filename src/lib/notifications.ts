@@ -1,27 +1,16 @@
 // Desktop notifications for alerts, opt-in via the alerts panel.
 //
-// Two transports, one interface. In the desktop app the host posts them from the
-// main process; in a browser tab the web Notification API does. They are kept
-// behind one door because everything upstream — useDeviceAlerts, the outage
-// notifications — should only have to know that a notification was requested.
+// Two backends behind one interface:
+// - Desktop app: the main process owns the on/off state and posts the OS
+//   notification (it announces alerts even with no window open). This module
+//   mirrors the state it reports.
+// - Browser tab: the web Notification API, with the setting in localStorage.
 //
-// Where the state lives differs, and that is what shapes this file. A host with
-// its own always-on process owns it: the desktop main process and the extension's
-// background worker each announce alerts with no window open, so a preference
-// this window kept to itself would be unreadable exactly when it mattered. This
-// module holds what such a host last reported and is told when that changes; the
-// controls read it synchronously and re-render on the change. A plain browser tab
-// has no such process, and there this module's own reading of localStorage and
-// the page's permission is the whole of it.
-//
-// Permission also differs, and only the tab has any. A sandboxed renderer on the
-// app:// origin never reaches `Notification.permission === "granted"`, so the
-// desktop app asks the OS through its host instead and learns the answer the only
-// way macOS gives it: by posting one and seeing whether it arrived. The OS accepts
-// a request from an app it holds no notification registration for and drops it
-// silently, so an attempt is the only test. An unsigned dev run always fails it —
-// notifications land in the packaged, signed app — and the reason is reported
-// beside the control rather than left as a switch that appears to do nothing.
+// The desktop window can't use the web API (the app:// origin never gets
+// permission), so main asks the OS instead. macOS silently drops notifications
+// from an app it doesn't trust, so the only test is to post one and see if it
+// arrives; unsigned dev builds always fail it, and the reason is shown beside
+// the switch.
 
 import { unlockAlertSound, playAlertSound } from "./alertSound";
 import i18n from "../i18n";
@@ -38,9 +27,8 @@ const THROTTLE_MS = 60_000;
 
 const lastSentAtByKind = new Map<string, number>();
 
-/** The always-on host's notification bridge, when running inside one. It owns the
- *  state, posts the OS notification, and reports both back — including why a post
- *  failed, which only a process talking to the OS directly can tell. */
+/** The desktop app's notification bridge (window.skywatch). Main owns the state,
+ *  posts the OS notification, and reports why a post failed. */
 interface NotificationHost {
   notify(title: string, body: string): Promise<{ delivered: boolean; reason?: string }>;
   notificationState(): Promise<NotificationState>;
@@ -51,23 +39,7 @@ interface NotificationHost {
   onNotificationState(listener: (state: NotificationState) => void): () => void;
 }
 
-// A host registered by its own entry point, for hosts that don't inject a global
-// the way the desktop preload injects window.skywatch. The extension's dashboard
-// registers one that bridges to its background worker — the always-on announcer
-// that is its counterpart to the desktop main process.
-let registeredHost: NotificationHost | null = null;
-
-/** Declared once by a host whose own always-on process posts OS notifications and
- *  owns the notification state — the desktop main process, or the extension's
- *  background worker via a bridge. Makes hostAnnouncesAlerts() true: a backgrounded
- *  window leaves the away-notification to that process, and a window in front
- *  sounds its own chime. */
-export function setNotificationHost(host: NotificationHost): void {
-  registeredHost = host;
-}
-
 function notificationHost(): NotificationHost | null {
-  if (registeredHost !== null) return registeredHost;
   const host = (window as { skywatch?: Partial<NotificationHost> }).skywatch;
   return typeof host?.notify === "function" ? (host as NotificationHost) : null;
 }
@@ -151,16 +123,8 @@ export async function bindNotifications(): Promise<void> {
   setState(await host.setNotificationsWanted(wanted).catch(() => reported));
 }
 
-/**
- * Whether a host with its own always-on process — the desktop main process, or
- * the extension's background worker — is the one that posts OS notifications.
- *
- * It governs only the OS notification, and only for a backgrounded window:
- * announceAlert sounds the in-app chime itself when its window is in front, and
- * for anything behind it either leaves the toast to that process — which sees the
- * alert with or without a window, and holds it back while a window is in front —
- * or posts it here in a plain browser tab, where no such process exists.
- */
+/** Whether the desktop main process posts the OS notifications (so this window
+ *  doesn't). In a browser tab this window posts them itself. */
 export function hostAnnouncesAlerts(): boolean {
   return notificationHost() !== null;
 }
@@ -268,10 +232,8 @@ export function windowIsForeground(): boolean {
  * the sound control, never by the notifications toggle, because the alert is
  * already on screen and the toggle is for notifications that reach past it.
  *
- * Not in front: the OS notification, which the notifications toggle governs. A
- * host with its own always-on process (desktop main, the extension worker) posts
- * that itself when its window is away, so the renderer stays out of it; only the
- * plain web tab, which has no such process, posts it here.
+ * Not in front: the OS notification, which the notifications toggle governs.
+ * The desktop main process posts that itself; only a browser tab posts it here.
  */
 export function announceAlert(
   severity: AlertSeverity,

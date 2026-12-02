@@ -15,7 +15,6 @@ import {
   standDownGroup,
 } from "../meters/announcements.mts";
 import { ruleView, upsertGroupFrom, upsertMeterFrom } from "../meters/ruleRequests.mts";
-import { selfDeviceIdentified } from "../recording/clients.mts";
 import { radioSnapshot } from "../recording/radio.mts";
 import {
   alertStore,
@@ -154,7 +153,6 @@ const clientRoutes: Record<string, Route> = {
       mergeCandidates: clientTotals.mergeCandidates(Date.now()),
       // Old ids of merged devices, so the live roster isn't read as two devices.
       aliases: clientTotals.resolvedAliases(),
-      selfDeviceIdentified: selfDeviceIdentified(),
     });
   },
 

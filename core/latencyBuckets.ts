@@ -118,19 +118,6 @@ export function foldSamplesToLatencyMinutes(
   return buckets;
 }
 
-/** Replace (not add) — the historian recomputes the in-progress minute from the
- *  dish's ring each poll, so re-seeing it must overwrite, never accumulate. */
-export function replaceLatencyMinuteBucket(
-  _base: LatencyMinuteBucket | undefined,
-  delta: LatencyMinuteBucket,
-): LatencyMinuteBucket {
-  return {
-    ...delta,
-    dish: { ...delta.dish, bins: [...delta.dish.bins] },
-    router: { ...delta.router, bins: [...delta.router.bins] },
-  };
-}
-
 export interface LatencyMonthBucket {
   /** Epoch seconds at the local start of the month. */
   month: number;
@@ -215,19 +202,4 @@ export function foldLatencyMinutesToMonths(
     months.set(month, addMinute(row, bucket));
   }
   return months;
-}
-
-/** Merge a freshly folded month onto whatever its row already holds (an archive
- *  touched by a later-arriving minute keeps its earlier fold). */
-export function addLatencyMonthBucket(
-  base: LatencyMonthBucket | undefined,
-  delta: LatencyMonthBucket,
-): LatencyMonthBucket {
-  if (!base)
-    return {
-      ...delta,
-      dish: { ...delta.dish, bins: [...delta.dish.bins] },
-      router: { ...delta.router, bins: [...delta.router.bins] },
-    };
-  return addMinute(base, delta);
 }

@@ -4,18 +4,13 @@
 // verified against the reflected WifiClient schema), so this is a client-side
 // match: resolve our own address(es), then find the matching client entry.
 //
-// Three backends, feature-detected, each degrading to the next when its runtime
-// API isn't present:
-//   • Host choice — the roster entry the user named as theirs      (clientId only)
-//   • Electron    — a preload bridge exposes os.networkInterfaces()    (ip + mac)
-//   • Web         — the historian echoes the caller's IP at /api/whoami (ip only)
-// A browser extension has no route to its own LAN address — chrome.system.network
-// is packaged-app-only, and WebRTC returns mDNS-masked .local candidates that
-// match no client — so it binds the host choice and has nothing else to fall back
-// on. Unresolved on any host means no "This device" row and no pause control.
+// Two backends, tried in order:
+//   • Electron — the preload bridge reads os.networkInterfaces() (ip + mac,
+//                plus the clientId main last matched)
+//   • Web      — the recorder echoes the caller's address at /api/whoami
+// Unresolved means no "This device" row and no pause control.
 
 import { apiRequest } from "./apiHost";
-import { selfDeviceHost } from "./selfDeviceHost";
 
 export interface SelfIdentity {
   /** Lowercased IPv4/IPv6 address(es) of this device's active interface(s). */
@@ -23,8 +18,8 @@ export interface SelfIdentity {
   /** Lowercased interface MAC(s). Populated only when the addresses were read
    *  off real interfaces — a whoami echo of a remote caller can't see a MAC. */
   macs: string[];
-  /** The roster entry the user named as this device, where the host asks rather
-   *  than resolves. A clientId survives reconnects; a router reset ends it. */
+  /** The roster entry main last matched to this machine. Survives reconnects;
+   *  a router reset ends it. */
   clientId?: number;
   /**
    * Whether `ips` are the interface addresses of the machine running this
@@ -63,19 +58,6 @@ function clean(ips: (string | undefined)[]): string[] {
     .filter((ip): ip is string => !!ip)
     .map(normalizeIp)
     .filter(isRoutable);
-}
-
-async function fromHostChoice(): Promise<SelfIdentity | null> {
-  const host = selfDeviceHost();
-  if (!host) return null;
-  try {
-    const clientId = await host.read();
-    if (clientId === null) return null;
-    // Says which client we are, never where our requests come from.
-    return { ips: [], macs: [], clientId, describesHost: false };
-  } catch {
-    return null;
-  }
 }
 
 interface SkywatchBridge {
@@ -126,7 +108,7 @@ async function fromWhoami(signal?: AbortSignal): Promise<SelfIdentity | null> {
 /** Resolve the viewer's addresses via the first backend that answers. Never
  *  rejects — an unresolved identity is `EMPTY`, which matches no client. */
 export async function resolveSelfIdentity(signal?: AbortSignal): Promise<SelfIdentity> {
-  return (await fromHostChoice()) ?? (await fromElectron()) ?? (await fromWhoami(signal)) ?? EMPTY;
+  return (await fromElectron()) ?? (await fromWhoami(signal)) ?? EMPTY;
 }
 
 /** Whether the viewer's own device could be resolved at all. False makes every
@@ -161,8 +143,7 @@ export function matchesSelfByAddress(
   return (client.ipv6Addresses ?? []).some((addr) => self.ips.includes(normalizeIp(addr)));
 }
 
-/** Hand this device's roster id to the host that writes pauses, where there is
- *  one. Nothing to do on a host that resolves the viewer some other way. */
+/** Tell the desktop app which roster entry is this machine (no-op in a browser). */
 export function rememberSelfDevice(clientId: number): void {
   const bridge = (globalThis as { skywatch?: SkywatchBridge }).skywatch;
   void bridge?.rememberSelfDevice?.(clientId);

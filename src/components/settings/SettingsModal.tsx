@@ -11,7 +11,7 @@ import { useTranslation } from "react-i18next";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { XIcon } from "lucide-react";
 import { SegmentedControl } from "@/components/ui/segmented-control";
-import type { DishStatusJson, WifiClientJson, WifiNetworkConfigJson } from "@core/dishClient";
+import type { DishStatusJson, WifiNetworkConfigJson } from "@core/dishClient";
 import type { RouterUnreachable } from "../../lib/routerDiagnosis";
 import type { SettingsTab } from "../../hooks/usePanelRouting";
 import { useDishSettings, loadDishClient } from "../../hooks/useDishSettings";
@@ -25,7 +25,6 @@ interface SettingsModalProps {
   status: DishStatusJson | null;
   hardwareVersion?: string;
   wifiConfig: WifiNetworkConfigJson | null;
-  clients: WifiClientJson[];
   routerReachable: boolean | null;
   /** Whether the router's config was read through the account rather than the LAN. */
   routerViaAccount: boolean;
@@ -41,7 +40,6 @@ export function SettingsModal({
   status,
   hardwareVersion,
   wifiConfig,
-  clients,
   routerReachable,
   routerViaAccount,
   routerUnreachable,
@@ -147,7 +145,7 @@ export function SettingsModal({
                 onConfigChanged={onRouterConfigChanged}
               />
             )}
-            {tab === "app" && <AppSettingsTab clients={clients} />}
+            {tab === "app" && <AppSettingsTab />}
           </div>
         </div>
       </DialogContent>

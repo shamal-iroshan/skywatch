@@ -2,12 +2,10 @@
 // dish or the router. Kept in their own tab so the two device tabs stay a mirror
 // of the official app and app preferences don't masquerade as dish config.
 //
-// The throughput readout is a desktop feature — the macOS menu bar or the
-// Windows taskbar — so that row appears only where the desktop host actually
-// exposes it. Presence of the method is the whole gate; the host's `platform`
-// only words the copy.
+// Desktop-only rows (menu-bar readout, tray icon, Windows widget) appear only
+// where the preload bridge exposes the matching method.
 
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { useTranslation } from "react-i18next";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -22,7 +20,6 @@ import { CoffeeIcon, MessageSquareIcon, StarIcon } from "lucide-react";
 import { actionButton } from "../ui/action-button";
 import { openProjectLink } from "../../lib/projectLinks";
 import { useUpdateState } from "../../hooks/useUpdateState";
-import { selfDeviceHost } from "../../lib/selfDeviceHost";
 import {
   readTimeFormat,
   setTimeFormat,
@@ -31,15 +28,10 @@ import {
   type TimeFormat,
 } from "../../lib/timeFormat";
 import type { TranslationKey } from "@core/i18n/resources";
-import { badgeModeHost, DEFAULT_BADGE_MODE, type BadgeMode } from "../../lib/badgeMode";
-import { displayName, isClientDevice } from "../network/networkFormat";
-import type { WifiClientJson } from "@core/dishClient";
 
 /** The desktop host's menu-bar readout bridge, exposed only in the macOS desktop
- *  app (the preload gates it). Null everywhere else — a browser tab, Windows,
- *  Linux — which is what keeps the row from rendering there. A dev run shows it too: the toggle and the window-open readout
- *  work, and only the window-closed feed is dark, since the recorder that drives it
- *  runs solely in the packaged app. */
+ *  app (the preload gates it). Null everywhere else (browser tab,
+ *  Windows, Linux), which keeps the row hidden there. */
 function menuBarHost() {
   const host = window.skywatch;
   return typeof host?.setMenuBarThroughput === "function" ? host : null;
@@ -159,8 +151,6 @@ function useTrayIconStyle(): [TrayIconStyle, (style: TrayIconStyle) => void] | n
   return [style, choose];
 }
 
-const NO_SELF_DEVICE = "none";
-
 const TIME_FORMAT_LABEL = {
   auto: "settings.timeFormatAuto",
   "12h": "settings.timeFormat12h",
@@ -187,163 +177,6 @@ function TimeFormatRow() {
               {t(TIME_FORMAT_LABEL[option])}
             </SelectItem>
           ))}
-        </SelectContent>
-      </Select>
-    </SettingRow>
-  );
-}
-
-/** Names one roster entry as the device the dashboard runs on, for hosts that
- *  cannot work it out. Pausing is withheld from whatever is named here. */
-function SelfDeviceRow({ clients }: { clients: WifiClientJson[] }) {
-  const { t } = useTranslation();
-  const host = selfDeviceHost();
-  const [clientId, setClientId] = useState<number | null>(null);
-  const [saveFailed, setSaveFailed] = useState(false);
-
-  useEffect(() => {
-    if (!host) return;
-    let active = true;
-    void host.read().then((stored) => {
-      if (active) setClientId(stored);
-    });
-    return () => {
-      active = false;
-    };
-  }, [host]);
-
-  const devices = useMemo(
-    () => clients.filter((client) => isClientDevice(client) && client.clientId !== undefined),
-    [clients],
-  );
-
-  if (!host) return null;
-
-  const named = devices.find((device) => device.clientId === clientId);
-  // An empty roster is the router not answering yet, not a choice gone bad.
-  const missing = clientId !== null && devices.length > 0 && !named;
-
-  // The worker reads what was stored, not what this row shows, so a write that
-  // failed has to take the row back with it.
-  const choose = async (value: string) => {
-    const previous = clientId;
-    const next = value === NO_SELF_DEVICE ? null : Number(value);
-    setClientId(next);
-    setSaveFailed(false);
-    try {
-      await host.write(next);
-    } catch {
-      setClientId(previous);
-      setSaveFailed(true);
-    }
-  };
-
-  return (
-    <SettingRow
-      title={t("settings.yourDevice")}
-      info={t("settings.yourDeviceInfo")}
-      infoSeverity='warn'
-      caption={t("settings.yourDeviceDesc")}
-      note={
-        saveFailed
-          ? t("settings.deviceSaveFailed")
-          : clientId === null
-            ? t("settings.deviceNotSelected")
-            : missing
-              ? t("settings.deviceMissing")
-              : undefined
-      }
-    >
-      <Select
-        value={clientId === null ? NO_SELF_DEVICE : String(clientId)}
-        onValueChange={(value) => void choose(value)}
-      >
-        <SelectTrigger className={triggerClass} style={{ maxWidth: 178 }}>
-          <SelectValue>
-            <span className='truncate'>
-              {named
-                ? displayName(named, t)
-                : missing
-                  ? t("common.notConnected")
-                  : t("common.choose")}
-            </span>
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent className={selectContentClass}>
-          <SelectItem value={NO_SELF_DEVICE} className={selectItemClass}>
-            {t("common.none")}
-          </SelectItem>
-          {devices.length === 0 && (
-            <div className='px-2 py-1.5 text-xs text-muted-foreground'>
-              {t("common.waitingForDevices")}
-            </div>
-          )}
-          {devices.map((device) => (
-            <SelectItem
-              key={device.clientId}
-              value={String(device.clientId)}
-              className={selectItemClass}
-            >
-              <span className='flex flex-col items-start gap-px'>
-                <span>{displayName(device, t)}</span>
-                <span className='text-[10.5px] text-muted-foreground'>
-                  {[device.macAddress, device.ipAddress].filter(Boolean).join(" · ")}
-                </span>
-              </span>
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </SettingRow>
-  );
-}
-
-/** What the extension's toolbar badge counts. Absent on every other host, which
- *  is what keeps the row out of the desktop app and a plain browser tab. */
-function BadgeModeRow() {
-  const { t } = useTranslation();
-  const host = badgeModeHost();
-  const [mode, setMode] = useState<BadgeMode>(DEFAULT_BADGE_MODE);
-
-  useEffect(() => {
-    if (!host) return;
-    let active = true;
-    void host.read().then((stored) => {
-      if (active) setMode(stored);
-    });
-    return () => {
-      active = false;
-    };
-  }, [host]);
-
-  if (!host) return null;
-
-  const choose = (value: string) => {
-    const next = value as BadgeMode;
-    setMode(next);
-    void host.write(next);
-  };
-
-  return (
-    <SettingRow
-      title={t("settings.toolbarBadge")}
-      info={t("settings.toolbarBadgeInfo")}
-      caption={t("settings.toolbarBadgeDesc")}
-    >
-      <Select value={mode} onValueChange={choose}>
-        <SelectTrigger className={triggerClass} style={{ width: 158 }}>
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent className={selectContentClass}>
-          <SelectItem value='all' className={selectItemClass}>
-            {t("settings.badgeAll")}
-          </SelectItem>
-          <SelectItem value='faults' className={selectItemClass}>
-            {t("settings.badgeFaults")}
-          </SelectItem>
-          <SelectItem value='off' className={selectItemClass}>
-            {t("settings.badgeOff")}
-          </SelectItem>
         </SelectContent>
       </Select>
     </SettingRow>
@@ -390,7 +223,7 @@ function AboutRow() {
   );
 }
 
-export function AppSettingsTab({ clients }: { clients: WifiClientJson[] }) {
+export function AppSettingsTab() {
   const { t } = useTranslation();
   const menuBar = useMenuBarThroughput();
   const hideTrayIcon = useHideTrayIcon();
@@ -402,10 +235,6 @@ export function AppSettingsTab({ clients }: { clients: WifiClientJson[] }) {
   return (
     <>
       <TimeFormatRow />
-
-      <SelfDeviceRow clients={clients} />
-
-      <BadgeModeRow />
 
       {menuBar && (
         <SettingRow

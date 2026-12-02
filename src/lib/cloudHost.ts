@@ -1,8 +1,8 @@
 // Which host is answering /cloud/*, and what else that host can do.
 //
 // The request logic lives once in cloud/starlinkCloudHandler.ts; each host binds
-// it to its own session store — dev's .starlink-cookie file, Electron's keychain,
-// the extension's chrome.cookies. This module is the renderer-side half of that
+// it to its own session store — dev's .starlink-cookie file, Electron's keychain.
+// This module is the renderer-side half of that
 // split. The UI asks for a capability and never for a host name, so a new host
 // registers itself here instead of adding a branch at every call site.
 
@@ -26,8 +26,7 @@ export type CloudSignIn = () => Promise<{ ok: boolean; message?: string }>;
 /**
  * The default: a page whose own origin already serves /cloud/*. That is the
  * browser on the Vite dev server, and the packaged desktop app over app://.
- * Hosts with no server behind the renderer's origin — Electron on the dev
- * server, the extension — register a message channel over this instead.
+ * The desktop app registers its preload bridge over this instead (main.tsx).
  */
 const sameOriginTransport: CloudTransport = async ({ path, method = "GET", body, signal }) => {
   const response = await fetch(path, {
@@ -87,8 +86,8 @@ export function cloudSignIn(): CloudSignIn | undefined {
     const result = await run();
     // A host sign-in connects the account inside the host's own process, never
     // through connectCloud — so without this nothing in the app would learn that
-    // its cached answers are now wrong. Announcing it here means no caller, this
-    // one or the extension's later, can forget to.
+    // its cached answers are now wrong. Announcing it here means no caller can
+    // forget to.
     if (result.ok) noteCloudSessionChanged();
     return result;
   };

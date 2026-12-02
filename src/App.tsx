@@ -266,7 +266,6 @@ export default function App() {
             telemetry.deviceInfo?.hardwareVersion ?? status?.deviceInfo?.hardwareVersion
           }
           wifiConfig={routerNetwork.wifiConfig}
-          clients={routerNetwork.clients}
           initialTab={settingsTab}
           routerReachable={routerNetwork.routerReachable}
           routerViaAccount={routerNetwork.wifiConfigViaAccount}

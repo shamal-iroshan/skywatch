@@ -21,22 +21,9 @@ import {
   foldLatencyMinutesToMonths,
   latencyMonthKeyOf,
   latencyYearStartSec,
-  addLatencyMonthBucket,
   type LatencyMinuteBucket,
   type LatencyMonthBucket,
 } from "../../core/latencyBuckets.ts";
-
-// The fold primitives and bucket shapes are shared with the extension, so they
-// live in core; re-exported here because this store and the historian have
-// always reached for them by this name.
-export {
-  foldLatencyMinutesToMonths,
-  latencyMonthKeyOf,
-  latencyYearStartSec,
-  addLatencyMonthBucket,
-  type LatencyMinuteBucket,
-  type LatencyMonthBucket,
-};
 
 export class LatencyStore {
   private maxWrittenMinute = -1;

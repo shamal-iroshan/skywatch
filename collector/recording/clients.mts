@@ -19,14 +19,9 @@ const clientThroughput = new ThroughputTracker();
 /** Newest rates from the fast poll, waiting to be recorded. */
 let latestReadings: ClientReading[] = [];
 
-/** Whether the last poll found this machine on the roster. While false, the
- *  recorder's own polling is counted as that device's usage. */
-let hostRowIdentified = false;
+/** Warn once when this machine isn't on the roster (its own polling is then
+ *  counted as some device's usage). */
 let warnedNoHostRow = false;
-
-export function selfDeviceIdentified(): boolean {
-  return hostRowIdentified;
-}
 
 /**
  * Who this machine is on the roster. Its addresses are enough on the router's
@@ -139,15 +134,12 @@ async function readClients(): Promise<ClientReading[]> {
   // No row to charge our own traffic to: drop it rather than bill the next one.
   if (!hostCharged) takePendingSelfTraffic();
   // An empty roster is a failed poll, not a missing machine.
-  if (clients.length > 0) {
-    if (!hostRowFound && !warnedNoHostRow) {
-      warnedNoHostRow = true;
-      console.warn(
-        "[historian] no roster entry matches this machine, so its own polling is counted as that " +
-          "device's usage. Set HOST_LAN_IP to this machine's address on the Starlink network.",
-      );
-    }
-    hostRowIdentified = hostRowFound;
+  if (clients.length > 0 && !hostRowFound && !warnedNoHostRow) {
+    warnedNoHostRow = true;
+    console.warn(
+      "[historian] no roster entry matches this machine, so its own polling is counted as that " +
+        "device's usage. Set HOST_LAN_IP to this machine's address on the Starlink network.",
+    );
   }
   clientThroughput.retain(liveEntryKeys);
   return readings;

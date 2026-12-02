@@ -132,16 +132,9 @@ protobuf is never accepted.
 The write requires a current Starlink account session and is available only for
 a device present in the router's live client list. Skywatch does not expose the
 control for the device it is running on, avoiding a self-inflicted disconnect.
-The browser extension disables the control entirely because it cannot reliably
-identify its own LAN client; desktop and the web development host can establish
-that identity before offering the write. Electron reads the host's network
-interfaces, while the web development server answers `/api/whoami` from its local
-host or caller address. The extension has neither path: its `/api/*` requests are
-messages to an internal service worker/IndexedDB router, and ordinary desktop
-Chrome extensions do not expose a reliable host LAN IP or MAC. The cloud mutation
-itself works, but enabling it without self-identity could let a user pause the
-computer running Skywatch, so both the extension UI capability and background
-mutation route are disabled.
+To know which device that is, Electron reads the host's network interfaces, and
+the web development server answers `/api/whoami` from its local host or caller
+address. If neither identifies the machine, no device can be paused.
 Use `scripts/probe-client-pause-state.mts` for a read-only snapshot of persisted
 block schedules and effective connected-client state.
 

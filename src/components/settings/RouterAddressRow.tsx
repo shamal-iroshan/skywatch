@@ -8,24 +8,10 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import type { TranslationKey } from "@core/i18n/resources";
 import { SettingRow } from "./settingsChrome";
 import { normalizeIpAddress } from "@core/ipAddress";
-import {
-  routerAddressHost,
-  type RouterAddressWriteResult,
-  type RouterAddress,
-} from "../../lib/routerAddressHost";
+import { routerAddressHost, type RouterAddress } from "../../lib/routerAddressHost";
 import { addressSavable, saveArgument } from "./routerAddressDraft";
-
-const REFUSAL_MESSAGE: Record<
-  Extract<RouterAddressWriteResult, { ok: false }>["reason"],
-  TranslationKey
-> = {
-  invalid: "routerAddress.refusedInvalid",
-  denied: "routerAddress.refusedDenied",
-  unsupported: "routerAddress.refusedUnsupported",
-};
 
 export function RouterAddressRow({
   addresses,
@@ -39,9 +25,7 @@ export function RouterAddressRow({
   const fallback = addresses.routerDefault;
   const [draft, setDraft] = useState(stored ?? "");
   const [saving, setSaving] = useState(false);
-  const [refused, setRefused] = useState<
-    Extract<RouterAddressWriteResult, { ok: false }>["reason"] | null
-  >(null);
+  const [refused, setRefused] = useState(false);
 
   // The field follows what the host confirmed it stored, so a save that was
   // normalised on the way in shows the value actually in use.
@@ -49,7 +33,7 @@ export function RouterAddressRow({
   if (shownStored !== stored) {
     setShownStored(stored);
     setDraft(stored ?? "");
-    setRefused(null);
+    setRefused(false);
   }
 
   const trimmed = draft.trim();
@@ -58,12 +42,12 @@ export function RouterAddressRow({
     const host = routerAddressHost();
     if (!host || !addressSavable(draft, stored)) return;
     setSaving(true);
-    setRefused(null);
+    setRefused(false);
     void host
       .write(saveArgument(draft))
       .then((result) => {
         if (result.ok) onChanged(result.addresses);
-        else setRefused(result.reason);
+        else setRefused(true);
       })
       .finally(() => setSaving(false));
   };
@@ -77,7 +61,7 @@ export function RouterAddressRow({
         caption={t("routerAddress.defaultIs", { fallback })}
         note={
           refused ? (
-            <span className='text-destructive'>{t(REFUSAL_MESSAGE[refused])}</span>
+            <span className='text-destructive'>{t("routerAddress.refusedInvalid")}</span>
           ) : stored ? (
             t("routerAddress.using", { stored, fallback })
           ) : undefined

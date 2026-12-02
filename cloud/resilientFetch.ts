@@ -13,8 +13,8 @@
 // succeeded 7% of the time — the rate at which DNS happened to hand out the good
 // one first.
 //
-// Node-only, so it is injected by the hosts that run on Node rather than
-// imported by the handler: the extension's worker has no sockets to steer.
+// Node-only, so the Node hosts (Electron main, the dev server) inject it rather
+// than the handler importing it.
 
 import dns from "node:dns/promises";
 import { Agent, fetch as undiciFetch } from "undici";

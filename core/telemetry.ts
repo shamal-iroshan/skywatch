@@ -382,27 +382,6 @@ export interface RadioStatReading {
   dutyCycle: number;
 }
 
-/** Decode the router's get_radio_stats reply into per-radio readings, dropping
- *  radios that report no usable temperature. Shape-typed so it needs no import. */
-export function decodeRadioReadings(stats: {
-  radioStats?: Array<{
-    band?: string;
-    thermalStatus?: { temp?: number; temp2?: number; dutyCycle?: number };
-  }>;
-}): RadioStatReading[] {
-  const readings: RadioStatReading[] = [];
-  for (const radio of stats.radioStats ?? []) {
-    const tempC = radio.thermalStatus?.temp2 ?? radio.thermalStatus?.temp;
-    if (tempC === undefined || !Number.isFinite(tempC)) continue;
-    readings.push({
-      band: radio.band ?? "unknown",
-      tempC,
-      dutyCycle: radio.thermalStatus?.dutyCycle ?? 100,
-    });
-  }
-  return readings;
-}
-
 /**
  * A position in the dish's since-boot sample counter — how far a consumer has
  * already read the ring buffer. Small and copyable so it can be held in memory
@@ -425,9 +404,7 @@ export interface SampleCursor {
  * place that decides which samples are genuinely new, so the record neither
  * stores a sample twice nor skips one.
  *
- * Pure — no state, no side effects — so a long-lived loop and an alarm that
- * re-reads the same window (the extension, which keeps no persistent process)
- * share a single definition of "new".
+ * Pure — no state, no side effects.
  *
  * New is judged by the dish's since-boot sample counter when it can be trusted,
  * and by timestamp when it cannot: a reboot restarts the counter, and a buffer
@@ -448,10 +425,8 @@ export function selectFreshSamples(
     // overlapping polls, so a sample already held is never re-appended.
     return window.samples.filter((sample) => sample.timestampMs > cursor.newestSampleMs + 500);
   }
-  // A trustworthy counter means exactly the samples past it are new — drain
-  // strictly by position, independent of how many the caller currently holds. A
-  // persisted-cursor caller with no in-memory buffer (the extension) relies on
-  // this: it must get only what advanced past its cursor, never the whole window.
+  // A trustworthy counter means exactly the samples past it are new: take them
+  // by position, independent of how many the caller currently holds.
   const freshCount = Math.min(window.newestCounter - cursor.counter, window.samples.length);
   return window.samples.slice(window.samples.length - freshCount);
 }

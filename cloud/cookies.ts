@@ -3,8 +3,7 @@
 /** The long-lived part of the session. Without it no token refresh is possible. */
 export const SSO_COOKIE_RE = /Starlink\.Com\.Sso=/;
 
-/** Every Set-Cookie on a response. Browser fetch hides them, so there this is
- *  always empty (the extension relies on the browser's own jar instead). */
+/** Every Set-Cookie on a response (empty where fetch hides them, as in browsers). */
 export function setCookiesOf(response: Response): string[] {
   const headers = response.headers as Headers & { getSetCookie?: () => string[] };
   if (typeof headers.getSetCookie === "function") return headers.getSetCookie();

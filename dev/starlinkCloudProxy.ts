@@ -2,8 +2,8 @@
 //
 // The browser cannot call starlink.com directly (CORS: ACAO is starlink.com-only;
 // the session cookies are HttpOnly/SameSite so JS can't attach them). In the
-// shipping products this transport lives in Electron main / the extension's
-// background worker; in dev it lives here, as a Vite middleware. The request logic
+// desktop app this transport lives in Electron main; in dev it lives here, as a
+// Vite middleware. The request logic
 // is the host-agnostic createCloudHandler; this file only wires it to a file cookie
 // store and exposes the /cloud/* routes the UI reads.
 

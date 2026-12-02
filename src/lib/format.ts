@@ -35,15 +35,6 @@ export function formatUptime(uptimeSeconds: number, t: TFunction): string {
   return t("time.uptimeMinutes", { minutes, seconds: Math.floor(uptimeSeconds % 60) });
 }
 
-export function formatDurationMs(durationMs: number, t: TFunction): string {
-  if (durationMs < 1000) return `${Math.round(durationMs)} ms`;
-  if (durationMs < 60_000) return `${(durationMs / 1000).toFixed(1)} s`;
-  return t("time.spanMinutesSeconds", {
-    minutes: Math.floor(durationMs / 60_000),
-    seconds: Math.round((durationMs % 60_000) / 1000),
-  });
-}
-
 /** Event-log duration the way the official app shows it: whole seconds (no ms),
  *  rounded up so a sub-second blip still reads "1s" rather than "0s".
  *

@@ -5,7 +5,6 @@ import {
   selfIdentified,
   type SelfIdentity,
 } from "./selfIdentity";
-import { setSelfDeviceHost } from "./selfDeviceHost";
 
 const self = (over: Partial<SelfIdentity> = {}): SelfIdentity => ({
   ips: [],
@@ -84,34 +83,6 @@ describe("selfIdentified", () => {
     expect(selfIdentified(self({ ips: ["192.168.1.45"] }))).toBe(true);
     expect(selfIdentified(self({ macs: ["5a:c9:44:55:f3:e9"] }))).toBe(true);
     expect(selfIdentified(self())).toBe(false);
-  });
-});
-
-describe("resolveSelfIdentity via a host's named device", () => {
-  // A host that has nothing named answers null, which is also how these cases
-  // leave the binding for whatever runs next.
-  const nothingNamed = { read: () => Promise.resolve(null), write: () => Promise.resolve() };
-  afterEach(() => setSelfDeviceHost(nothingNamed));
-
-  it("names the client without claiming to describe the host's own routing", async () => {
-    setSelfDeviceHost({ read: () => Promise.resolve(12), write: () => Promise.resolve() });
-
-    await expect(resolveSelfIdentity()).resolves.toEqual({
-      ips: [],
-      macs: [],
-      clientId: 12,
-      describesHost: false,
-    });
-  });
-
-  it("falls through when nothing has been named yet", async () => {
-    setSelfDeviceHost(nothingNamed);
-
-    await expect(resolveSelfIdentity()).resolves.toEqual({
-      ips: [],
-      macs: [],
-      describesHost: false,
-    });
   });
 });
 

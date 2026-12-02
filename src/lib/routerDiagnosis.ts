@@ -73,8 +73,8 @@ export interface RouterUnreachableSignals {
    *  direction. */
   presence: RouterPresence | null;
   /** Whether the viewer's own address sits in the router's subnet. `null` when
-   *  the host cannot resolve its own IPv4 — under the extension, and on an
-   *  IPv6-only viewer — which costs precision, not correctness. */
+   *  the viewer's own IPv4 is unknown (e.g. an IPv6-only viewer), which costs
+   *  precision, not correctness. */
   onRouterSubnet: boolean | null;
   /** Whether the address being dialled came from the setting rather than the
    *  factory default. A default that answers nothing is a fact about the
@@ -106,8 +106,8 @@ function inRouterSubnet(ip: string, routerAddress: string): boolean {
  * subnet, or `null` when its addresses say nothing.
  *
  * `null` is a real answer, distinct from "somewhere else": no IPv4 to reason
- * about — the extension resolves nothing, an IPv6-only viewer has no dotted
- * quad, and a remote viewer's address is withheld by the caller — and a
+ * about — an IPv6-only viewer has no dotted quad, and a remote viewer's
+ * address is withheld by the caller — and a
  * diagnosis built on a guess there would be confidently wrong.
  */
 export function viewerOnRouterSubnet(

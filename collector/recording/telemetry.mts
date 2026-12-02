@@ -19,8 +19,8 @@ import { summarizeLatency } from "../../core/latencySummary.ts";
 import { FILES, SAMPLE_WINDOW_MS } from "../config.mts";
 import { getDishHistory, type DishHistory } from "../devices/dish.mts";
 import { getRouterHistory } from "../devices/router.mts";
-import { foldSamplesToMinutes, type MinuteBucket } from "../stores/energyStore.mts";
-import type { LatencyMinuteBucket } from "../stores/latencyStore.mts";
+import { foldSamplesToMinutes, type MinuteBucket } from "../../core/energyBuckets.ts";
+import type { LatencyMinuteBucket } from "../../core/latencyBuckets.ts";
 import { alertStore, energyStore, eventStore, latencyStore } from "./stores.mts";
 
 const sampleWindow = new TelemetryAccumulator(SAMPLE_WINDOW_MS);

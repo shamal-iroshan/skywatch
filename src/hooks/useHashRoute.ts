@@ -1,11 +1,9 @@
 // Mirrors one full-viewport view into the URL fragment, so the back button
 // closes it and a reload — or a shared link — reopens it.
 //
-// The fragment rather than a path, deliberately. This ships as a desktop app
-// (file://) and a browser extension (chrome-extension://); neither has a server
-// to answer a path, and Chromium refuses history.pushState to a new path under
-// both. A fragment is same-document everywhere and needs nothing behind it, so
-// the same code works in the dev server, the packaged app and the extension.
+// The fragment rather than a path, deliberately: the packaged app is served from
+// app://, where nothing answers a path. A fragment is same-document everywhere,
+// so the same code works in the dev server and the packaged app.
 
 import { useCallback, useEffect, useRef, useState } from "react";
 

@@ -10,9 +10,9 @@ import {
   decodeHistoryWindow,
   decodeOutageEvents,
   decodeWifiHistoryEvents,
-  TelemetryAccumulator,
   type TelemetrySample,
 } from "../../core/telemetry.ts";
+import { TelemetryAccumulator } from "../../core/telemetryAccumulator.ts";
 import { energyRangeBounds, summarizeEnergy, type Range } from "../../core/energySummary.ts";
 import { foldSamplesToLatencyMinutes } from "../../core/latencyBuckets.ts";
 import { summarizeLatency } from "../../core/latencySummary.ts";

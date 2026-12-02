@@ -4,8 +4,8 @@
 // five of them, the silence is most of the answer.
 
 import { describe, it, expect } from "vitest";
-import { TelemetryAccumulator } from "@core/telemetry";
 import type { TelemetrySample } from "@core/telemetry";
+import { TelemetryAccumulator } from "@core/telemetryAccumulator";
 
 const HOUR_MS = 3_600_000;
 

@@ -1,10 +1,11 @@
-// Decoding of the dish's telemetry ring buffer into an absolute-time series,
-// plus an accumulator that stitches successive polls into a longer window
-// than the 15 minutes the dish itself retains.
+// Decoding the dish's telemetry: its ~15-minute history ring buffer into
+// absolute-time samples, its outage and event lists, and the router's ping
+// figures. Event classification lives in dishEvents.ts (re-exported here); the
+// rolling multi-poll window in telemetryAccumulator.ts.
 
-import type { TFunction } from "i18next";
 import type { DishHistoryJson, DishOutageJson, DishEventJson } from "./dishClient";
-import type { TranslationKey } from "./i18n/resources";
+
+export * from "./dishEvents";
 
 export interface TelemetrySample {
   timestampMs: number;
@@ -79,153 +80,6 @@ function unixNsToMs(unixTimestampNs: string): number {
   return Number(BigInt(unixTimestampNs) / 1_000_000n);
 }
 
-// Dish event/outage reasons arrive as raw enums (EVENT_REASON_*, DishOutage
-// .Cause). We STORE them raw — the enum is the stable identity used for dedup —
-// and translate to a human label only at display (outageEventLabel). Keeping
-// display text out of the persisted data is what stops a rename from forking one
-// event into duplicate rows, and lets the labels match the official app.
-
-/** Reduce a raw enum — or a label a prior build already humanized and persisted —
- *  to one stable token, so the same event dedupes regardless of which spelling
- *  reached us. */
-export function canonicalCause(cause: string): string {
-  return cause
-    .trim()
-    .toUpperCase()
-    .replace(/[\s-]+/g, "_")
-    .replace(/^EVENT_REASON_/, "")
-    .replace(/^OUTAGE_/, "")
-    .replace(/^UT_ALERT_/, "");
-}
-
-/**
- * What actually happened, as opposed to what raised it. Both devices write to
- * one event log and most of what lands there is not an outage: the router logs
- * a failed keepalive ping the same way the dish logs a total loss of service.
- * Banding all of it red told the reader the internet was down while their own
- * throughput chart, directly above, showed traffic still flowing.
- *
- * So the kind is what surfaces read, never the duration or the severity:
- *  - `outage`   — service was down. The only kind that earns a red band.
- *  - `degraded` — a link was impaired while traffic kept flowing (a keepalive
- *                 ping going unanswered, elevated packet loss). Worth logging,
- *                 never worth claiming an outage for.
- *  - `info`     — notable but nothing was wrong (a device changing Wi-Fi band).
- */
-export type EventKind = "outage" | "degraded" | "info";
-
-export interface OutageMeta {
-  /** Row title. */
-  label: string;
-  /** Plain-language "what this was", shown in the row's info dot. */
-  tip?: string;
-  /** What happened, decided here so no surface has to infer it from a token. */
-  kind: EventKind;
-}
-
-// Canonical token → what the event was. The wording lives in the catalog under
-// `events.<TOKEN>.label` / `.tip`, resolved with the caller's t(). Distinct per
-// cause (not collapsed): each keeps its own meaning, with the raw dish jargon
-// explained in the tip. `tip: false` marks the few that have none.
-const OUTAGE_KIND: Record<string, EventKind> = {
-  NO_PINGS: "outage",
-  NO_DOWNLINK: "outage",
-  NO_SATS: "outage",
-  NO_SCHEDULE: "outage",
-  UNKNOWN: "outage",
-  OBSTRUCTED: "outage",
-  THERMAL_SHUTDOWN: "outage",
-  RAIN_SNR_PERSISTENTLY_LOW: "outage",
-  // A prior build persisted this label before we stored raw enums; keep it as an
-  // alias so those rows still resolve to the same meaning and dedupe.
-  WEAK_SIGNAL_FROM_WEATHER: "outage",
-  BOOTING: "outage",
-  SKY_SEARCH: "outage",
-  ACTUATOR_ACTIVITY: "outage",
-  STOWED: "outage",
-  SLEEPING: "outage",
-  CABLE_TEST: "outage",
-  INHIBIT_RF: "outage",
-  // Router (wifi_get_history) events. The rest of the EventReason set auto-cleans
-  // via prettifyToken ("Router software update", "Router reboot", …); only these
-  // need bespoke wording.
-  ROUTER_POWER_CYCLE: "info",
-  CLIENT_SWITCHING_BAND: "info",
-  // prettifyToken renders this one as "Eth no link", which explains nothing.
-  ETH_NO_LINK: "outage",
-  // The router logs these into the same event log the dish writes outages to,
-  // which is why the kind matters more here than anywhere: none of the four
-  // below is an outage, and three of them ran for half a minute or more while
-  // throughput carried on uninterrupted.
-  ROUTER_POP_IPV4_PING_DROP: "degraded",
-  ROUTER_POP_IPV6_PING_DROP: "degraded",
-  ROUTER_DISH_PING_DROP: "degraded",
-  HIGH_DOWNLINK_PACKET_LOSS: "degraded",
-  CLIENT_SWITCHING_UPSTREAM_MAC: "info",
-  ROUTER_PUBLIC_IPV4_CHANGE: "info",
-};
-
-/** Sentence-case an unmapped enum token ("SOME_NEW_THING" → "Some new thing"). */
-function prettifyToken(token: string): string {
-  const words = token
-    .replaceAll("_", " ")
-    .toLowerCase()
-    .replace(/\bsnr\b/g, "SNR");
-  return words.charAt(0).toUpperCase() + words.slice(1);
-}
-
-/** Display metadata for an event's cause. Dish enums (raw, or a legacy humanized
- *  string) map to the catalogue; an already-human label (thermal episodes) passes
- *  through as its own title with no tip. */
-export function outageEventMeta(cause: string, t: TFunction): OutageMeta {
-  if (!cause) return { label: t("events.unknown"), kind: "info" };
-  const token = canonicalCause(cause);
-  const kind = OUTAGE_KIND[token];
-  if (kind) {
-    return {
-      label: t(`events.${token}.label` as TranslationKey),
-      tip: t(`events.${token}.tip` as TranslationKey),
-      kind,
-    };
-  }
-  const bare = cause.replace(/^EVENT_REASON_/, "");
-  return {
-    label: /^[A-Z0-9_]+$/.test(bare) ? prettifyToken(token) : cause,
-    // A token no catalogue knows still has to be given a kind, and the firmware
-    // namespaces its own: only OUTAGE_* means service stopped. Everything else
-    // defaults to `info` rather than `outage` — an unrecognised token painting a
-    // red band across the charts is exactly the bug this kind exists to end, and
-    // under-claiming a new event is the cheaper mistake. Add it to the catalogue
-    // when one shows up (it will read as a bare prettified token until then).
-    kind: /^EVENT_REASON_OUTAGE_|^OUTAGE_/.test(cause) ? "outage" : "info",
-  };
-}
-
-/** Just the title — for notifications and other one-line uses. */
-export function outageEventLabel(cause: string, t: TFunction): string {
-  return outageEventMeta(cause, t).label;
-}
-
-/** What the event was, for surfaces that treat outages differently from the
- *  link and informational events sharing the same log. */
-export function outageEventKind(cause: string): EventKind {
-  return (
-    knownEventKind(cause) ?? (/^EVENT_REASON_OUTAGE_|^OUTAGE_/.test(cause) ? "outage" : "info")
-  );
-}
-
-/** The catalogued kind, or undefined for a cause the catalogue does not know:
- *  a new firmware token, or a row titled in plain words (thermal episodes). */
-export function knownEventKind(cause: string): EventKind | undefined {
-  return OUTAGE_KIND[canonicalCause(cause)];
-}
-
-/**
- * Unroll the dish's ring buffer. `current` counts samples written since boot;
- * each array holds the last `arrayLength` samples at one sample per second,
- * where absolute sample counter `c` lives at index `c % arrayLength`. The
- * newest sample is pinned to `nowMs`.
- */
 export function decodeHistoryWindow(
   history: DishHistoryJson,
   nowMs: number,
@@ -357,7 +211,7 @@ export function readRouterLatencyMs(value: number | undefined): number | null {
 }
 
 /**
- * Router ping success (0–100) from get_status's `popPingDropRate5M`. Call it
+ * Router ping success (0–100) from get_status's `popPingDropRate5m`. Call it
  * only with a reply in hand: absent IS the proto3 zero — no drops, 100% — and
  * only an answering router can assert that. (An unreachable router is the
  * caller's null, not this function's.) toJson renders NaN as a string, and a
@@ -380,131 +234,4 @@ export interface RadioStatReading {
   band: string;
   tempC: number;
   dutyCycle: number;
-}
-
-/**
- * A position in the dish's since-boot sample counter — how far a consumer has
- * already read the ring buffer. Small and copyable so it can be held in memory
- * by a long-lived loop or persisted by one that is torn down between polls.
- */
-export interface SampleCursor {
-  /** Absolute count of samples the dish had written the last time we read. 0
-   *  means "unknown" — nothing read yet, or a buffer seeded without one. */
-  counter: number;
-  /** Timestamp (ms) of the newest sample already taken. The fallback dedup key
-   *  for when the counter cannot be trusted. */
-  newestSampleMs: number;
-}
-
-/**
- * The samples in this poll's window that have not been recorded yet.
- *
- * Consecutive polls re-read the dish's 15-minute ring buffer, so all but the
- * newest few seconds overlap what the previous poll already saw. This is the one
- * place that decides which samples are genuinely new, so the record neither
- * stores a sample twice nor skips one.
- *
- * Pure — no state, no side effects.
- *
- * New is judged by the dish's since-boot sample counter when it can be trusted,
- * and by timestamp when it cannot: a reboot restarts the counter, and a buffer
- * just restored from a snapshot has no counter yet. Both untrusted cases take the
- * one timestamp fallback, leaving a single edge to reason about rather than two.
- */
-export function selectFreshSamples(
-  window: { samples: TelemetrySample[]; newestCounter: number },
-  cursor: SampleCursor,
-): TelemetrySample[] {
-  if (window.samples.length === 0) return [];
-  const counterTrustworthy = cursor.counter > 0 && window.newestCounter >= cursor.counter;
-  if (!counterTrustworthy) {
-    // Nothing recorded yet: the whole window is new.
-    if (cursor.newestSampleMs === 0) return window.samples;
-    // Otherwise keep only what is newer by clock than the newest sample held. The
-    // +500ms absorbs the sub-second jitter in a sample's stamped time across
-    // overlapping polls, so a sample already held is never re-appended.
-    return window.samples.filter((sample) => sample.timestampMs > cursor.newestSampleMs + 500);
-  }
-  // A trustworthy counter means exactly the samples past it are new: take them
-  // by position, independent of how many the caller currently holds.
-  const freshCount = Math.min(window.newestCounter - cursor.counter, window.samples.length);
-  return window.samples.slice(window.samples.length - freshCount);
-}
-
-/**
- * Stitches ring-buffer polls into one continuous series holding a fixed span of
- * clock.
- *
- * The span is real time, so a silence occupies room in the buffer: six hours of
- * retention across a five-hour outage holds one hour of readings, and the
- * outage is part of what those six hours have to say. Consumers window by
- * timestamp, and a buffer measured the same way can never hand them more time
- * than they asked for.
- */
-export class TelemetryAccumulator {
-  private samples: TelemetrySample[] = [];
-  private newestCounter = 0;
-
-  constructor(private readonly retentionMs: number) {}
-
-  /** Drop everything older than the retention span, measured back from the
-   *  newest sample held. A buffer seeded from a snapshot is entirely in the
-   *  past; measured back from Date.now() it would empty itself on restore. */
-  private trim(): void {
-    if (this.samples.length === 0) return;
-    const cutoffMs = this.samples[this.samples.length - 1].timestampMs - this.retentionMs;
-    const firstKept = this.samples.findIndex((sample) => sample.timestampMs >= cutoffMs);
-    if (firstKept > 0) this.samples = this.samples.slice(firstKept);
-  }
-
-  /**
-   * Backfill with previously persisted samples (from the historian service or
-   * a snapshot file) before live polling starts. No-op once live data exists.
-   */
-  seed(persistedSamples: TelemetrySample[]): TelemetrySample[] {
-    if (this.samples.length === 0 && persistedSamples.length > 0) {
-      this.samples = [...persistedSamples];
-      this.trim();
-    }
-    return this.samples;
-  }
-
-  /**
-   * `router` holds the latest readings taken from the router, stamped onto the
-   * samples this poll appends. The router is polled slower than the dish's 1 Hz
-   * ring, so one reading lands on the handful of samples it spans — a step-wise
-   * series, which is what a point-in-time value honestly is. A field left null
-   * stays null on those samples rather than repeating the last known value.
-   */
-  ingest(
-    history: DishHistoryJson,
-    nowMs: number,
-    router: RouterReadings = {},
-    /** Skips the decode below when a caller already has it (avoids re-unrolling
-     *  the same ring buffer twice in one poll cycle). */
-    precomputedWindow?: ReturnType<typeof decodeHistoryWindow>,
-  ): TelemetrySample[] {
-    const window = precomputedWindow ?? decodeHistoryWindow(history, nowMs);
-    if (window.samples.length === 0) return this.samples;
-
-    // Which samples are new is decided by the shared, pure selectFreshSamples: by
-    // counter normally, by timestamp when a reboot has run the counter backwards
-    // or a seeded buffer has no counter yet. The buffer holds the user's recorded
-    // history and is never discarded across a reboot — only appended to.
-    const freshSamples = selectFreshSamples(window, {
-      counter: this.newestCounter,
-      newestSampleMs: this.samples.length ? this.samples[this.samples.length - 1].timestampMs : 0,
-    });
-    for (const sample of freshSamples) {
-      if (router.latencyMs != null) sample.routerLatencyMs = router.latencyMs;
-      if (router.pingSuccessPercent != null) {
-        sample.routerPingSuccessPercent = router.pingSuccessPercent;
-      }
-    }
-    this.samples.push(...freshSamples);
-    this.newestCounter = window.newestCounter;
-
-    this.trim();
-    return this.samples;
-  }
 }

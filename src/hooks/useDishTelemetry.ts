@@ -13,7 +13,6 @@ import { GrpcWebError } from "@core/grpcWeb";
 import { subscribeRouterStatus } from "../lib/routerStatusFeed";
 import { apiRequest } from "../lib/apiHost";
 import {
-  TelemetryAccumulator,
   decodeOutageEvents,
   sameOutageEvents,
   readRouterLatencyMs,
@@ -22,6 +21,7 @@ import {
   type OutageEvent,
   type RouterReadings,
 } from "@core/telemetry";
+import { TelemetryAccumulator } from "@core/telemetryAccumulator";
 
 /**
  * Backfill from the always-on historian so a page reload never resets the

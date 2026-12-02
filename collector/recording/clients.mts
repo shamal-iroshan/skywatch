@@ -7,6 +7,7 @@ import { resolveHostIdentity, type HostNetworkIdentity } from "../../core/hostNe
 import { clientIsHost } from "../../core/routerClientUpdate.ts";
 import { ThroughputTracker } from "../../core/throughputTracker.ts";
 import { usageKey } from "../../core/clientUsage.ts";
+import { finiteMbps } from "../../core/deviceJson.ts";
 import { getRouterClients, type WireClient } from "../devices/router.mts";
 import { runMeters, setRouterBlocks } from "../meters/enforcement.mts";
 import type { ClientReading } from "../stores/clientStore.mts";
@@ -32,11 +33,6 @@ let readHostIdentity: () => HostNetworkIdentity = () => resolveHostIdentity();
 
 export function setHostIdentityReader(reader: () => HostNetworkIdentity): void {
   readHostIdentity = reader;
-}
-
-function finiteMbps(value: number | "NaN" | undefined): number | null {
-  const numeric = Number(value);
-  return Number.isFinite(numeric) ? numeric : null;
 }
 
 /** Key for the rate tracker: clientId, else IP, else MAC. */

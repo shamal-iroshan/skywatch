@@ -8,22 +8,13 @@
 import { readFileSync } from "node:fs";
 import { createFileRegistry, fromBinary, toJson } from "@bufbuild/protobuf";
 import { FileDescriptorSetSchema } from "@bufbuild/protobuf/wkt";
+import { encodeOneofRequest } from "../core/deviceRequest.ts";
 import { grpcWebUnaryCall } from "../core/grpcWeb.ts";
 
 const registry = createFileRegistry(
   fromBinary(FileDescriptorSetSchema, readFileSync("public/dish.protoset")),
 );
 const responseSchema = registry.getMessage("SpaceX.API.Device.Response")!;
-
-function encodeVarint(value: number): number[] {
-  const bytes: number[] = [];
-  while (value > 0x7f) {
-    bytes.push((value & 0x7f) | 0x80);
-    value = Math.floor(value / 128);
-  }
-  bytes.push(value);
-  return bytes;
-}
 
 const FIELDS = [
   ["wifi_get_clients", 3002, "wifiGetClients"],
@@ -40,7 +31,7 @@ const TARGETS = [
 for (const [label, origin] of TARGETS) {
   console.log(`\n===== ${label}  (${origin}) =====`);
   for (const [name, field, branch] of FIELDS) {
-    const request = new Uint8Array([...encodeVarint((field << 3) | 2), 0]);
+    const request = encodeOneofRequest(field);
     try {
       const bytes = await grpcWebUnaryCall(
         `${origin}/SpaceX.API.Device.Device/Handle`,

@@ -6,11 +6,11 @@
 
 import { describe, it, expect } from "vitest";
 import {
-  TelemetryAccumulator,
   decodeHistoryWindow,
   readRouterLatencyMs,
   readRouterPingSuccessPercent,
 } from "@core/telemetry";
+import { TelemetryAccumulator } from "@core/telemetryAccumulator";
 import type { DishHistoryJson } from "@core/dishClient";
 
 /** A ring holding `count` samples, newest last, with the counter at `current`. */

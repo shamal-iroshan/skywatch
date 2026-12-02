@@ -5,7 +5,7 @@
 // reboot that runs the dish's counter backwards.
 
 import { describe, it, expect } from "vitest";
-import { selectFreshSamples, type SampleCursor } from "@core/telemetry";
+import { selectFreshSamples, type SampleCursor } from "@core/telemetryAccumulator";
 import type { TelemetrySample } from "@core/telemetry";
 
 /** A window of `count` samples ending at `endMs`, whose newest sits at absolute

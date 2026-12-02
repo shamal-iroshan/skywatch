@@ -6,6 +6,7 @@ import { networkInterfaces } from "node:os";
 import { createFileRegistry, fromBinary, toJson, type DescMessage } from "@bufbuild/protobuf";
 import { FileDescriptorSetSchema } from "@bufbuild/protobuf/wkt";
 import { readFileSync } from "node:fs";
+import { encodeOneofRequest } from "../../core/deviceRequest.ts";
 import { grpcWebUnaryCall } from "../../core/grpcWeb.ts";
 import { identityFromEnv } from "../../core/hostNetworkIdentity.ts";
 import { createRouterOrigins } from "../../core/routerEndpoint.ts";
@@ -34,21 +35,6 @@ function requireMessage(typeName: string): DescMessage {
 
 const responseSchema = requireMessage("SpaceX.API.Device.Response");
 
-function encodeVarint(value: number): number[] {
-  const bytes: number[] = [];
-  while (value > 0x7f) {
-    bytes.push((value & 0x7f) | 0x80);
-    value = Math.floor(value / 128);
-  }
-  bytes.push(value);
-  return bytes;
-}
-
-/** A Request with one empty oneof sub-message selected by field number. */
-function requestBytes(fieldNumber: number): Uint8Array {
-  return new Uint8Array([...encodeVarint((fieldNumber << 3) | 2), 0]);
-}
-
 /** Call one device URL. Its traffic is counted as the recorder's own. */
 export async function deviceCall(
   url: string,
@@ -57,7 +43,7 @@ export async function deviceCall(
 ): Promise<DeviceJson> {
   const bytes = await grpcWebUnaryCall(
     url,
-    requestBytes(fieldNumber),
+    encodeOneofRequest(fieldNumber),
     AbortSignal.timeout(timeoutMs),
     {
       onBytes: ({ requestBytes: sent, responseBytes: received }) =>

@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import { createFileRegistry, fromBinary, toJson } from "@bufbuild/protobuf";
 import { FileDescriptorSetSchema } from "@bufbuild/protobuf/wkt";
+import { encodeOneofRequest } from "../core/deviceRequest.ts";
 import { grpcWebUnaryCall } from "../core/grpcWeb.ts";
 
 const registry = createFileRegistry(
@@ -13,18 +14,8 @@ const registry = createFileRegistry(
 );
 const responseSchema = registry.getMessage("SpaceX.API.Device.Response")!;
 
-function encodeVarint(value: number): number[] {
-  const bytes: number[] = [];
-  while (value > 0x7f) {
-    bytes.push((value & 0x7f) | 0x80);
-    value = Math.floor(value / 128);
-  }
-  bytes.push(value);
-  return bytes;
-}
-
 async function probe(label: string, url: string, field: number, branch: string) {
-  const request = new Uint8Array([...encodeVarint((field << 3) | 2), 0]);
+  const request = encodeOneofRequest(field);
   try {
     const bytes = await grpcWebUnaryCall(url, request, AbortSignal.timeout(5_000));
     const json = toJson(responseSchema, fromBinary(responseSchema, bytes), { registry }) as Record<

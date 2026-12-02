@@ -172,41 +172,44 @@ export const resilientFetch = (async (input: RequestInfo | URL, init?: RequestIn
     // Only a transport fault condemns the pool. A refusal delivered over a
     // healthy connection says nothing about the socket, and tearing it down
     // would put a TLS handshake in front of every retry.
-    if (isConnectionFailure(error) || isTimeout(error)) forgetHost(hostname);
+    if (addressFailed(error)) forgetHost(hostname);
     throw error;
   }
 }) as unknown as typeof fetch;
+
+type FetchResponse = Awaited<ReturnType<typeof undiciFetch>>;
+type Attempt = (address?: string, signal?: AbortSignal) => Promise<FetchResponse>;
+
+/** Whether a failed try means "this address isn't serving" (worth another). */
+const addressFailed = (error: unknown) => isConnectionFailure(error) || isTimeout(error);
 
 async function sendTo(
   hostname: string,
   input: RequestInfo | URL,
   init?: RequestInit,
-): Promise<Awaited<ReturnType<typeof undiciFetch>>> {
-  // Bounds each pin as well as the caller's deadline, so one silent socket
-  // cannot spend the whole budget.
-  const ownDeadline = (withinMs = ATTEMPT_TIMEOUT_MS) => {
+): Promise<FetchResponse> {
+  // Each pinned try gets its own bound as well as the caller's deadline, so one
+  // silent socket can't spend the whole budget.
+  const deadline = (withinMs = ATTEMPT_TIMEOUT_MS) => {
     const mine = AbortSignal.timeout(Math.min(ATTEMPT_TIMEOUT_MS, withinMs));
     return init?.signal ? AbortSignal.any([init.signal, mine]) : mine;
   };
-
-  const attempt = (address?: string, signal?: AbortSignal) => {
+  const attempt: Attempt = (address, signal) => {
     const options: Record<string, unknown> = { ...(init ?? {}) };
     if (signal) options.signal = signal;
     if (address) options.dispatcher = agentFor(hostname, address);
     return undiciFetch(input as never, options as never);
   };
 
-  // The address that served last time, before anything is resolved: the common
-  // case is one request against a host already known to answer.
+  // Usually one request to a host already known to answer: try that address
+  // before resolving anything.
   const remembered = rememberedAddress(hostname);
   if (remembered) {
     try {
-      return await attempt(remembered, ownDeadline());
+      return await attempt(remembered, deadline());
     } catch (error) {
-      // The caller's own deadline is theirs to report; only our attempt bound
-      // means "this pin is not worth waiting on".
-      if (init?.signal?.aborted) throw error;
-      if (!isConnectionFailure(error) && !isTimeout(error)) throw error;
+      // The caller's own deadline is theirs to report.
+      if (init?.signal?.aborted || !addressFailed(error)) throw error;
       forgetPin(hostname, remembered);
     }
   }
@@ -214,36 +217,53 @@ async function sendTo(
   const addresses = (await addressesFor(hostname, init?.signal)).filter(
     (one) => one !== remembered,
   );
-  // Nothing resolved — no addresses to choose between, so this is an ordinary
-  // request and its failure is the honest one.
+  // Nothing resolved: a plain request, and its failure is the honest one.
   if (addresses.length === 0) return await attempt();
+  return isRead(init)
+    ? raceAddresses(hostname, addresses, attempt, deadline)
+    : walkAddresses(hostname, addresses, attempt, deadline, init?.signal);
+}
 
-  if (!isRead(init)) {
-    let failure: unknown;
-    const walkEndsAt = Date.now() + WALK_TIMEOUT_MS;
-    for (const address of addresses) {
-      const left = walkEndsAt - Date.now();
-      if (left <= 0) break;
-      try {
-        const response = await attempt(address, ownDeadline(left));
-        lastGoodAddress.set(hostname, { address, atMs: Date.now() });
-        return response;
-      } catch (error) {
-        if (init?.signal?.aborted) throw error;
-        forgetPin(hostname, address);
-        if (!isConnectionFailure(error) && !isTimeout(error)) throw error;
-        failure = error;
-      }
+/** Writes: one address at a time, within WALK_TIMEOUT_MS overall. */
+async function walkAddresses(
+  hostname: string,
+  addresses: string[],
+  attempt: Attempt,
+  deadline: (withinMs?: number) => AbortSignal,
+  callerSignal?: AbortSignal | null,
+): Promise<FetchResponse> {
+  let failure: unknown;
+  const walkEndsAt = Date.now() + WALK_TIMEOUT_MS;
+  for (const address of addresses) {
+    const left = walkEndsAt - Date.now();
+    if (left <= 0) break;
+    try {
+      const response = await attempt(address, deadline(left));
+      lastGoodAddress.set(hostname, { address, atMs: Date.now() });
+      return response;
+    } catch (error) {
+      if (callerSignal?.aborted) throw error;
+      forgetPin(hostname, address);
+      if (!addressFailed(error)) throw error;
+      failure = error;
     }
-    throw failure;
   }
+  throw failure;
+}
 
+/** Reads: every address at once; the first answer wins and the rest are cancelled. */
+async function raceAddresses(
+  hostname: string,
+  addresses: string[],
+  attempt: Attempt,
+  deadline: () => AbortSignal,
+): Promise<FetchResponse> {
   const abandon = addresses.map(() => new AbortController());
   const tries = addresses.map((address, index) =>
-    attempt(address, AbortSignal.any([ownDeadline(), abandon[index]!.signal])).then(
+    attempt(address, AbortSignal.any([deadline(), abandon[index]!.signal])).then(
       (response) => ({ address, response, index }),
       (error: unknown) => {
-        // A loser abandoned once another edge won is not a bad pin.
+        // A loser cancelled because another address won isn't a bad address.
         if (!abandon[index]!.signal.aborted) forgetPin(hostname, address);
         throw error;
       },
@@ -256,8 +276,7 @@ async function sendTo(
     lastGoodAddress.set(hostname, { address: won.address, atMs: Date.now() });
     return won.response;
   } catch (error) {
-    // Every address failed. Raise what one of them said rather than the
-    // AggregateError wrapper, so the caller sees a reason it can read.
+    // All failed: raise one real reason instead of the AggregateError wrapper.
     const [first] = (error as AggregateError).errors ?? [];
     throw first ?? error;
   }

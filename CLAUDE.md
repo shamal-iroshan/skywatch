@@ -35,7 +35,10 @@ a clean rebrand:
   `readout.ts` throughput, `floatingWidget.ts`, `rateFormat.ts`), `notifications.ts`,
   `hostIpc.ts` (identity, links, router address, updates, account bridge), `crashGuard.ts`,
   `paths.ts`, plus login item, `app://` protocol, keychain-backed session, preload bridge.
-- `cloud/` optional starlink.com account client. `dev/` Vite dev proxies.
+- `cloud/` optional starlink.com account client. Entry `starlinkCloudHandler.ts` (routes);
+  `session.ts` (token refresh), `account.ts` (ids, controller router), `deviceWrites.ts`,
+  `validation.ts`, `results.ts`, `cookies.ts`, `resilientFetch.ts` (Node-only CDN fallback).
+- `dev/` Vite dev proxies.
 - `build/` icon sources and rasters. `scripts/` icon + packaging helpers.
 - `site/` the static download page (plain HTML/CSS/JS, no build step).
 - `.github/workflows/release.yml` and `pages.yml` (see Releases / Site below).

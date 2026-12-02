@@ -760,9 +760,10 @@
     "outages": "Outages",
     "longest": "longest {{duration}}",
     "noOutages": "none today",
-    "downtime": "Downtime",
-    "none": "None",
-    "online": "{{percent}}% online",
+    "latency": "Latency",
+    "grade": "grade",
+    "dropped": "{{percent}}% dropped",
+    "noPings": "no pings yet",
     "energy": "Energy",
     "averageDraw": "≈ {{watts}} W average",
     "recorderOff": "recorder not running"

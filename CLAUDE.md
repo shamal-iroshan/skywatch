@@ -109,9 +109,11 @@ The router has rebooted under polling load. Reuse the existing status feed.
   Thresholds live in `dashboard/connectionVerdict.ts` (fair: <98% pings or >120 ms; poor:
   <90% pings). Judged from the last minute's figures only; no new polling.
 - Today card (`dashboard/TodayCard.tsx`, top of the dashboard): data used, outages,
-  downtime and energy since local midnight. Data/energy from the recorder's `/api/usage` and
-  `/api/energy?range=today`; outages/downtime from `todaySummary.ts`, which counts only what
-  the events log rates as an outage and merges overlapping dish/recorder spans.
+  latency and energy since local midnight. Data/latency/energy from the recorder's `/api/usage`,
+  `/api/latency?range=today` (median ping, grade, dropped %; opens the latency panel) and
+  `/api/energy?range=today`; outages from `todaySummary.ts`, which counts only what
+  the events log rates as an outage and merges overlapping dish/recorder spans. The
+  Downtime cell was dropped on purpose (owner request); don't add it back.
 - Event rows: `EventKindMark` is a tinted icon chip. Colour = kind (outage red, degraded
   **amber `--status-warn`**, info grey); icon = cause (`alerts/eventIcon.ts`). Degraded used
   to be pink `--chart-warm`, which looked the same as outage red.

@@ -1,14 +1,16 @@
-// "Today" at a glance, since local midnight: data used, outages, total down time
-// and energy. Data and energy come from the recorder's own totals; outages from
-// the same rows as the events log.
+// "Today" at a glance, since local midnight: data used, outages, latency and
+// energy. Data, latency and energy come from the recorder's own summaries (no new
+// dish polling); outages from the same rows as the events log.
 
 import { memo, useMemo, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import { ChevronRightIcon } from "lucide-react";
 import type { OutageEvent } from "@core/telemetry";
 import type { OutageReport } from "@core/postmortem";
+import { gradeColorVar } from "@core/latencySummary";
 import { useDataUsage } from "../../hooks/useDataUsage";
 import { useEnergyHistory } from "../../hooks/useEnergyHistory";
+import { useLatencyHistory } from "../../hooks/useLatencyHistory";
 import { useNow } from "../../hooks/useNow";
 import { formatEventDuration, formatGigabytes } from "../../lib/format";
 import { startOfLocalDayMs, summarizeToday } from "./todaySummary";
@@ -63,16 +65,19 @@ export const TodayCard = memo(function TodayCard({
   outageEvents,
   reports,
   onOpenDataUsage,
+  onOpenLatency,
 }: {
   outageEvents: OutageEvent[];
   reports: OutageReport[];
   onOpenDataUsage?: () => void;
+  onOpenLatency?: () => void;
 }) {
   const { t } = useTranslation();
   // Durations show seconds, but the day's totals don't need a per-second redraw.
   const nowMs = useNow(15_000);
   const usage = useDataUsage("today", true);
   const energy = useEnergyHistory("today", true);
+  const latency = useLatencyHistory("today", true);
   const today = useMemo(
     () => summarizeToday(outageEvents, reports, nowMs),
     [outageEvents, reports, nowMs],
@@ -87,8 +92,10 @@ export const TodayCard = memo(function TodayCard({
   const hoursSoFar = Math.max((nowMs - startOfLocalDayMs(nowMs)) / 3_600_000, 1 / 60);
   const kWh = energy.data?.totalKWh ?? null;
 
-  // Never round a day with an outage up to a clean 100%.
-  const uptime = today.downtimeMs > 0 ? Math.min(today.uptimePercent, 99.99).toFixed(2) : "100";
+  // The dish's typical (median) ping today, with the day's grade and dropped pings.
+  const pings = latency.data && latency.data.dish.count > 0 ? latency.data : null;
+  const typicalMs = pings?.dish.p50 ?? null;
+  const dropped = pings?.dish.dropPct ?? null;
 
   return (
     <section
@@ -126,9 +133,28 @@ export const TodayCard = memo(function TodayCard({
           }
         />
         <Cell
-          label={t("today.downtime")}
-          value={today.downtimeMs > 0 ? formatEventDuration(today.downtimeMs, t) : t("today.none")}
-          caption={t("today.online", { percent: uptime })}
+          label={t("today.latency")}
+          value={typicalMs === null ? "–" : typicalMs.toFixed(0)}
+          unit={typicalMs === null ? undefined : "ms"}
+          caption={
+            pings ? (
+              <>
+                {t("today.grade")}{" "}
+                <span
+                  className='font-semibold'
+                  style={{ color: `var(${gradeColorVar(pings.grade)})` }}
+                >
+                  {pings.grade}
+                </span>
+                {dropped !== null && ` · ${t("today.dropped", { percent: dropped.toFixed(1) })}`}
+              </>
+            ) : latency.data ? (
+              t("today.noPings")
+            ) : (
+              recorderOff
+            )
+          }
+          onOpen={onOpenLatency}
         />
         <Cell
           label={t("today.energy")}

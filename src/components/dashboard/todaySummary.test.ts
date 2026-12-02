@@ -29,12 +29,11 @@ test("midnight is local", () => {
   expect(NOW - MIDNIGHT).toBe(12 * HOUR);
 });
 
-test("a quiet day is all up", () => {
+test("a quiet day has no outages", () => {
   expect(summarizeToday([], [], NOW)).toEqual({
     outages: 0,
     downtimeMs: 0,
     longestMs: 0,
-    uptimePercent: 100,
   });
 });
 
@@ -54,7 +53,6 @@ test("counts today's outages, ignores yesterday's and non-outages", () => {
   expect(summary.outages).toBe(2);
   expect(summary.downtimeMs).toBe(90_000);
   expect(summary.longestMs).toBe(60_000);
-  expect(summary.uptimePercent).toBeCloseTo(100 - (90_000 / (12 * HOUR)) * 100, 6);
 });
 
 test("an outage running over midnight counts only its share of today", () => {

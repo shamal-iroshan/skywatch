@@ -1,5 +1,5 @@
-// What today looked like, since local midnight: how many outages, how long the
-// internet was down in total, and so how much of the day it was up. Built from
+// What today looked like, since local midnight: how many outages, the longest one,
+// and how long the internet was down in total. Built from
 // the same rows as the events log (dish events plus the recorder's reports), and
 // counting only what that log rates as an outage, so the two never disagree.
 
@@ -12,8 +12,6 @@ export interface TodaySummary {
   /** Down time since midnight; overlapping reports of one outage count once. */
   downtimeMs: number;
   longestMs: number;
-  /** Share of the day so far the link was up, 0–100. */
-  uptimePercent: number;
 }
 
 export function startOfLocalDayMs(nowMs: number): number {
@@ -55,11 +53,9 @@ export function summarizeToday(
   }
   const lengths = merged.map(([from, to]) => to - from);
   const downtimeMs = lengths.reduce((sum, length) => sum + length, 0);
-  const elapsedMs = Math.max(1, nowMs - dayStartMs);
   return {
     outages: merged.length,
     downtimeMs,
     longestMs: lengths.length ? Math.max(...lengths) : 0,
-    uptimePercent: Math.max(0, 100 - (downtimeMs / elapsedMs) * 100),
   };
 }

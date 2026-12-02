@@ -231,7 +231,12 @@ export function DashboardView({
 
   return (
     <main className='mx-auto flex max-w-[1400px] flex-col gap-4 px-6 pt-5 pb-16 animate-[rise_300ms_ease_both]'>
-      <TodayCard outageEvents={outageEvents} reports={reports} onOpenDataUsage={onOpenDataUsage} />
+      <TodayCard
+        outageEvents={outageEvents}
+        reports={reports}
+        onOpenDataUsage={onOpenDataUsage}
+        onOpenLatency={() => setOpenDetailId("latency")}
+      />
       <section className='grid grid-cols-12 gap-4 max-[1080px]:flex max-[1080px]:flex-col'>
         {/* Left column: the live figures and the sky */}
         <div className='col-span-4 flex min-w-0 flex-col gap-4'>

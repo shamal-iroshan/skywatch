@@ -18,7 +18,7 @@ const SERVICE_LINES = { content: { results: [SL] } };
 const SERVICE_LINE_DETAIL = { content: { userTerminals: [] } };
 const USAGE = { content: { billingCyclesAnnotated: [], servicePlan: {} } };
 
-/** Route each upstream URL to a canned response; `on401` lets a test make the
+/** Route each upstream URL to a canned response; `failDataCallsUntil` lets a test make the
  *  data calls fail once to exercise the mid-flight-expiry retry. */
 function makeFetch(opts: { authStatus?: number; failDataCallsUntil?: { count: number } } = {}) {
   const calls: string[] = [];

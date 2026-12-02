@@ -24,24 +24,48 @@ a clean rebrand:
 
 ## Layout
 
-- `src/` React dashboard (Tailwind v4, radix-ui, `motion`). Entry `src/App.tsx`.
-- `core/` host-agnostic logic: gRPC-web transport, dish/router clients, telemetry,
-  alert engine, data-meter rules, the English text catalog (`core/i18n/locales/en.json`),
-  and `core/projectLinks.ts` (repo + Ko-fi URLs).
+Skywatch has exactly two hosts: the Electron app, and a browser tab on the Vite dev
+server. There is no browser extension (an old one's hooks were removed; don't add them back).
+
+- `src/` React dashboard (Tailwind v4, radix-ui, `motion`). Entry `src/App.tsx` (composition
+  only). `hooks/` data hooks (e.g. `useRouterNetwork` = LAN poll + `useClientThroughput` +
+  `useAccountRouterFallback`; `useDataMeter` / `useMeterOverview`; `useDeviceAlerts` +
+  `useAlertHistory`; `useHostPreference` for tray/menu-bar prefs). `lib/` non-React logic
+  (`meterApi.ts`, `alertPresentation.ts`, `clientThroughputHistory.ts`, `starlinkTles.ts`,
+  `vec3.ts`, …). Components by area under `components/` (network/rules split into
+  `ruleWording`, `allowanceDraft`, `ruleModeDraft`, `memberCandidates`; satellite into
+  `skyScene` (WebGL) + `skyPlacement` (pure maths) + `useSkyScene`).
+- `core/` host-agnostic logic: gRPC-web transport, `dishClient.ts` (client; JSON shapes in
+  `deviceJson.ts`, request encoding in `deviceRequest.ts`), `telemetry.ts` (+ `dishEvents.ts`,
+  `telemetryAccumulator.ts`), alert engine, data-meter rules (`dataMeter.ts` re-exports
+  `core/meter/*`), usage odometer `clientTotals.ts`, `calendar.ts` (local day/month/year
+  boundaries), the English text catalog (`core/i18n/locales/en.json`), `projectLinks.ts`.
 - `collector/` the "historian" recorder (runs inside the app; standalone via `npm run historian`).
   Entry `historian.mts`; `devices/` (dish/router calls), `recording/` (polls), `meters/`
   (data allowances), `http/api.mts` (routes), `stores/` (files). See `collector/README.md`.
 - `electron/` desktop shell. `main.ts` is start-up only; `window.ts`, `tray/` (`tray.ts` menu,
   `readout.ts` throughput, `floatingWidget.ts`, `rateFormat.ts`), `notifications.ts`,
   `hostIpc.ts` (identity, links, router address, updates, account bridge), `crashGuard.ts`,
-  `paths.ts`, plus login item, `app://` protocol, keychain-backed session, preload bridge.
+  `paths.ts`, `cloud.ts` (+ `starlinkSignIn.ts`, `cloudTiming.ts`), login item, `app://`
+  protocol, keychain-backed session, preload bridge.
 - `cloud/` optional starlink.com account client. Entry `starlinkCloudHandler.ts` (routes);
   `session.ts` (token refresh), `account.ts` (ids, controller router), `deviceWrites.ts`,
   `validation.ts`, `results.ts`, `cookies.ts`, `resilientFetch.ts` (Node-only CDN fallback).
 - `dev/` Vite dev proxies.
-- `build/` icon sources and rasters. `scripts/` icon + packaging helpers.
+- `build/` icon sources and rasters. `scripts/` icon + packaging helpers and read-only
+  `probe-*.mts` device probes (they share `core/deviceRequest.ts`).
 - `site/` the static download page (plain HTML/CSS/JS, no build step).
 - `.github/workflows/release.yml` and `pages.yml` (see Releases / Site below).
+
+## Code conventions (from the 2026-12 refactor)
+
+- Production quality: behaviour-preserving changes, tests for pure logic, no dead code.
+- One job per module. Pure maths/logic lives in its own `.ts` next to the component or hook
+  that uses it and gets a unit test (e.g. `chartGeometry.ts`, `skyPlacement.ts`).
+- Component files export only components (react-refresh lint rule); helpers go in `.ts`.
+- Don't re-implement shared helpers: `core/calendar.ts` (dates), `lib/vec3.ts`,
+  `hooks/useElementWidth.ts`, `hooks/useHostPreference.ts`, `core/deviceRequest.ts`.
+- Comments say why, briefly; don't restate the code.
 
 ## Commands
 

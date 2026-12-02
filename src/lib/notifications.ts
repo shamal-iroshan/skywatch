@@ -12,6 +12,7 @@
 // arrives; unsigned dev builds always fail it, and the reason is shown beside
 // the switch.
 
+import { useSyncExternalStore } from "react";
 import { unlockAlertSound, playAlertSound } from "./alertSound";
 import i18n from "../i18n";
 import type { AlertSeverity } from "@core/alertDefinitions";
@@ -63,7 +64,7 @@ function setState(next: NotificationState): void {
 
 /** Subscribe to the notification state; returns an unsubscribe. Paired with
  *  notificationsOn and notificationsBlockedReason, which read the snapshot. */
-export function subscribeToNotifications(listener: () => void): () => void {
+function subscribeToNotifications(listener: () => void): () => void {
   stateListeners.add(listener);
   return () => {
     stateListeners.delete(listener);
@@ -248,4 +249,11 @@ export function announceAlert(
   }
   if (hostAnnouncesAlerts()) return;
   sendNotification(key, title, body);
+}
+
+/** The notification switch's state, for React components. */
+export function useNotificationSwitch(): { on: boolean; blockedReason: string | null } {
+  const on = useSyncExternalStore(subscribeToNotifications, notificationsOn);
+  const blockedReason = useSyncExternalStore(subscribeToNotifications, notificationsBlockedReason);
+  return { on, blockedReason };
 }

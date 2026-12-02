@@ -31,10 +31,8 @@ vi.mock("@core/dishClient", () => ({
 
 vi.mock("../lib/routerStatusFeed", () => ({ subscribeRouterStatus: () => () => {} }));
 
-// The poll interval is registered only after the first sample tail returns, and
-// that one really does reach the network: left unmocked it stalls on its own 4s
-// timeout, which the fake clock does not govern, so the test can advance past
-// polls that were never scheduled.
+// The throughput tail would really reach the network: left unmocked it stalls on
+// its own 4s timeout, which the fake clock does not govern.
 vi.mock("../lib/apiHost", () => ({
   apiRequest: async () => new Response("{}", { status: 200 }),
 }));

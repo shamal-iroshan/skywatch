@@ -10,7 +10,8 @@ import type { DeviceGroup, GroupAllowanceMode } from "@core/deviceGroup";
 import { formatScheduleParam, type Schedule } from "@core/schedule";
 import i18n from "../i18n";
 import { apiRequest } from "../lib/apiHost";
-import { cycleParams, refreshMeterIndicators } from "./useDataMeter";
+import { cycleParams } from "../lib/meterApi";
+import { refreshMeterIndicators } from "./useMeterOverview";
 
 const REFRESH_MS = 10_000;
 

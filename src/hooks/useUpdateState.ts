@@ -35,3 +35,32 @@ export function useUpdateState(): UpdateControls | null {
     setEnabled: (on) => void bridged.setUpdateChecks?.(on).then(setState),
   };
 }
+
+/**
+ * When the update popup is open. A newer release opens it once per run; "Later"
+ * closes it until the header button reopens it; "Skip this version" silences
+ * that release for good.
+ */
+export function useUpdatePrompt() {
+  const updates = useUpdateState();
+  const state = updates?.state ?? null;
+  const [dismissedVersion, setDismissedVersion] = useState<string | null>(null);
+  const [forced, setForced] = useState(false);
+  const open =
+    state !== null &&
+    state.available &&
+    (forced || (!state.skipped && dismissedVersion !== state.latest));
+  return {
+    /** null outside the desktop app. */
+    updates,
+    state,
+    open,
+    /** The header's "Update" button. */
+    show: () => setForced(true),
+    /** "Later" / closing the popup. */
+    dismiss: () => {
+      setForced(false);
+      if (state) setDismissedVersion(state.latest);
+    },
+  };
+}

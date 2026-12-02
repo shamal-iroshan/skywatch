@@ -12,7 +12,7 @@
 // boundary sample is excluded rather than resent — that closes the loop.
 
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { appendClientSamples, fetchPersistedClientHistory } from "./useRouterNetwork";
+import { appendClientSamples, fetchPersistedClientHistory } from "./clientThroughputHistory";
 import type { TelemetrySample } from "@core/telemetry";
 
 const MAC = "aa:bb:cc:dd:ee:ff";

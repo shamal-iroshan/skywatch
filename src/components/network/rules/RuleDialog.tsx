@@ -5,7 +5,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCloudUsage } from "../../../hooks/useCloudAccount";
-import { removeDeviceRule, restartRule, saveDeviceRule } from "../../../hooks/useDataMeter";
+import { removeDeviceRule, restartRule, saveDeviceRule } from "../../../lib/meterApi";
 import { useDeviceGroups } from "../../../hooks/useDeviceGroups";
 import { useNow } from "../../../hooks/useNow";
 import type { Rule } from "../../../hooks/useRules";

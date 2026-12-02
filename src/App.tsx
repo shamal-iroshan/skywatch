@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useDishTelemetry } from "./hooks/useDishTelemetry";
 import { useLanPresence } from "./hooks/useLanPresence";
@@ -11,12 +11,7 @@ import { useThermalEvents } from "./hooks/useThermalEvents";
 import { useDeviceAlerts } from "./hooks/useDeviceAlerts";
 import { useOutageHistory, mergeOutages } from "./hooks/useOutageHistory";
 import { useOutageReports } from "./hooks/useOutageReports";
-import {
-  notificationsOn as readNotificationsOn,
-  notificationsBlockedReason as readNotificationsBlockedReason,
-  subscribeToNotifications,
-  toggleNotifications,
-} from "./lib/notifications";
+import { toggleNotifications, useNotificationSwitch } from "./lib/notifications";
 import { armAlertSoundOnFirstGesture } from "./lib/alertSound";
 import { TopBar } from "./components/dashboard/TopBar";
 import { Sidebar } from "./components/toolbar/Sidebar";
@@ -38,7 +33,7 @@ import { formatThroughput } from "./lib/format";
 import { TooltipProvider } from "./components/ui/tooltip";
 import { useTheme } from "./hooks/useTheme";
 import { dishModelFor } from "./lib/dishMesh";
-import { useUpdateState } from "./hooks/useUpdateState";
+import { useUpdatePrompt } from "./hooks/useUpdateState";
 import { UpdateDialog } from "./components/shared/UpdateNotice";
 import { readRouterLatencyMs } from "@core/telemetry";
 
@@ -63,11 +58,7 @@ export default function App() {
     },
     [setOpenPanel],
   );
-  const notificationsOn = useSyncExternalStore(subscribeToNotifications, readNotificationsOn);
-  const notificationsBlockedReason = useSyncExternalStore(
-    subscribeToNotifications,
-    readNotificationsBlockedReason,
-  );
+  const notifications = useNotificationSwitch();
   const telemetry = useDishTelemetry();
   const { observerLocation, onLocationSaved, onClearLocation } = useObserverLocation(
     telemetry.dishLocation?.lla,
@@ -97,19 +88,11 @@ export default function App() {
 
   useEffect(() => armAlertSoundOnFirstGesture(), []);
 
-  // A newer release pops up once per run on its own; "Later" closes it until the
-  // header button is used, and "Skip this version" silences that release.
-  const updates = useUpdateState();
-  const update = updates?.state ?? null;
-  const [updateDismissed, setUpdateDismissed] = useState<string | null>(null);
-  const [updateForced, setUpdateForced] = useState(false);
-  const updateOpen =
-    update !== null &&
-    update.available &&
-    (updateForced || (!update.skipped && updateDismissed !== update.latest));
+  const updatePrompt = useUpdatePrompt();
 
   const { status, samples } = telemetry;
 
+  // Feeds the desktop menu-bar readout the same figure the dashboard shows.
   useEffect(() => {
     window.skywatch?.reportThroughput?.(
       status?.downlinkThroughputBps ?? 0,
@@ -155,11 +138,11 @@ export default function App() {
                 theme={theme}
                 onCycleTheme={cycleTheme}
                 deviceAlerts={deviceAlerts}
-                notificationsOn={notificationsOn}
-                notificationsBlockedReason={notificationsBlockedReason}
+                notificationsOn={notifications.on}
+                notificationsBlockedReason={notifications.blockedReason}
                 onToggleNotifications={() => void toggleNotifications()}
-                update={update}
-                onOpenUpdate={() => setUpdateForced(true)}
+                update={updatePrompt.state}
+                onOpenUpdate={updatePrompt.show}
                 latencyMs={readRouterLatencyMs(status?.popPingLatencyMs)}
                 pingSuccessPercent={recentPingSuccessPercent}
               />
@@ -273,15 +256,12 @@ export default function App() {
           onRouterConfigChanged={routerNetwork.refreshConfig}
         />
       )}
-      {update && updates && (
+      {updatePrompt.state && updatePrompt.updates && (
         <UpdateDialog
-          state={update}
-          open={updateOpen}
-          onClose={() => {
-            setUpdateForced(false);
-            setUpdateDismissed(update.latest);
-          }}
-          onSkip={updates.skip}
+          state={updatePrompt.state}
+          open={updatePrompt.open}
+          onClose={updatePrompt.dismiss}
+          onSkip={updatePrompt.updates.skip}
         />
       )}
       {/* Sky view (full-viewport) */}

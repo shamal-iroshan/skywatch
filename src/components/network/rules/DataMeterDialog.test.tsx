@@ -18,7 +18,7 @@ const groupsSaved: { memberKeys: string[]; groupId?: string }[] = [];
 const groupsRemoved: string[] = [];
 const deviceRulesRemoved: string[] = [];
 
-vi.mock("../../../hooks/useDataMeter", () => ({
+vi.mock("../../../lib/meterApi", () => ({
   removeDeviceRule: async (clientKey: string) => {
     deviceRulesRemoved.push(clientKey);
   },

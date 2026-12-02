@@ -45,7 +45,7 @@ vi.mock("../../../hooks/useDeviceGroups", () => ({
   }),
 }));
 
-vi.mock("../../../hooks/useDataMeter", () => ({
+vi.mock("../../../lib/meterApi", () => ({
   saveDeviceRule: async (clientKey: string) => {
     deviceRulesSaved.push(clientKey);
   },

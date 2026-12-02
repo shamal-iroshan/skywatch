@@ -15,7 +15,7 @@ import { Badge } from "../ui/badge";
 import { DeviceSignalIcon } from "../../assets/icons/DeviceSignalIcon";
 import { MeterIcon } from "../../assets/icons/MeterIcon";
 import { usageKey } from "@core/clientUsage";
-import { useMeterIndicators } from "../../hooks/useDataMeter";
+import { useMeterIndicators } from "../../hooks/useMeterOverview";
 import { METER_INDICATOR_COLOR, type MeterIndicator } from "./rules/meterIndicator";
 import { bandLabel, clientEntryKey, displayName, signalQuality } from "./networkFormat";
 

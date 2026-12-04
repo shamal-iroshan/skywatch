@@ -115,7 +115,16 @@ Minimal, flat, bordered surfaces. No blur, glass or heavy shadows.
 - Dashboard (`src/components/dashboard/DashboardView.tsx`): left column = "Live" panel
   (Download/Upload as large `StatTile size="lg"`, then a 2×2 of `size="sm"` tiles) and the
   square obstruction dome; right column = throughput chart (fixed 260px), latency + power
-  side by side, events log; dish terminal facts full width at the bottom. The owner wanted
+  side by side, events log; dish terminal facts full width at the bottom, ending with
+  `HealthChecks.tsx` (every dish/router check, one verdict per device, problems always
+  shown, passing ones behind "Show all checks"; logic in `deviceHealth.ts`). That list
+  used to be a Status tab in the bell popover; the popover now has only Active and History.
+  Throughput/latency/power cards live in `dashboard/ChartCards.tsx`: a Chart / Live switch
+  on the throughput card (applies to all three; samples keep recording) and a per-card
+  Analog / Digital meter style (`LiveMeter.tsx`, dial = `GaugeDial` + `lib/gaugeScale.ts`).
+  Mode, styles and the 15M/1H/6H window persist via `useStoredState` (`lib/dashboardMeters.ts`,
+  keys `skywatch-chart-mode`, `skywatch-meter-styles`, `skywatch-chart-window`). The Live
+  card on the left is deliberately untouched. The owner wanted
   this to look clearly different from Dishylink's layout; keep it distinct.
 - Settings → App tab ends with an About row (version, GitHub, Ko-fi).
 - Sky view (`satellite/SatelliteView.tsx`, opened from the Obstructions card): HUD layout,

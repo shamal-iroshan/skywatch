@@ -1,10 +1,11 @@
-// The three panes of the alerts menu. They answer different questions and are
+// The two panes of the alerts menu. They answer different questions and are
 // deliberately kept from speaking for each other: Active is what is firing now,
-// History is what is over, Status is what every check currently says.
+// History is what is over. What every check currently says is the terminal
+// card's health section.
 
 import { useTranslation } from "react-i18next";
-import type { AlertHistoryEntry, DeviceAlerts } from "../../hooks/useDeviceAlerts";
-import type { AlertSource, AlertState } from "@core/alertDefinitions";
+import type { AlertHistoryEntry } from "../../hooks/useDeviceAlerts";
+import type { AlertState } from "@core/alertDefinitions";
 import { EmptyState } from "../ui/empty-state";
 import { AlertRow } from "./AlertRow";
 import {
@@ -33,8 +34,8 @@ export function ActiveTab({
     history.filter((e) => e.endMs === null).map((e) => [`${e.source}:${e.key}`, e.startMs]),
   );
   // Active is a feed of alerts, not a report on the hardware. Empty means there
-  // is nothing to tell you — what the devices' checks currently say is Status's
-  // job, and claiming it here would be this tab speaking for that one.
+  // is nothing to tell you — what the devices' checks currently say is the
+  // terminal card's job, and claiming it here would speak for it.
   if (active.length === 0)
     return <EmptyState className='px-4 py-8'>{t("alerts.noActive")}</EmptyState>;
   return (
@@ -99,75 +100,3 @@ export function HistoryTab({
     </>
   );
 }
-
-/** The full green/red health list, grouped by device, problems first. A compact
- *  single-line row per check: small dot, hairline separators, sticky headers. */
-export function StatusTab({
-  statusList,
-  dishReachable,
-  routerReachable,
-}: {
-  statusList: AlertState[];
-  dishReachable: boolean;
-  routerReachable: boolean | null;
-}) {
-  const { t } = useTranslation();
-  const groups: { source: AlertSource; live: boolean }[] = [
-    { source: "dish", live: dishReachable },
-    { source: "router", live: routerReachable !== false },
-  ];
-  return (
-    <>
-      {groups.map(({ source, live }) => {
-        const checks = statusList
-          .filter((a) => a.source === source)
-          .sort((a, b) => Number(b.active) - Number(a.active));
-        if (checks.length === 0) return null;
-        return (
-          <div key={source}>
-            <p className='sticky top-0 z-10 flex items-center justify-between gap-2 bg-page px-4 py-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-muted'>
-              <span>{deviceLabel(source, t)}</span>
-              {/* Never let a stale snapshot read as a live all-clear. */}
-              {!live && (
-                <span className='normal-case tracking-normal'>{t("alerts.offlineLastKnown")}</span>
-              )}
-            </p>
-            {checks.map((c) => (
-              <div
-                key={`${c.source}:${c.key}`}
-                className='flex items-center gap-2.5 px-4 py-1'
-                style={live ? undefined : { opacity: 0.45 }}
-              >
-                <span
-                  className='size-1.5 shrink-0 rounded-full'
-                  style={{
-                    background: !live
-                      ? "var(--ink-muted)"
-                      : c.active
-                        ? SEVERITY_COLOR[c.severity]
-                        : "var(--status-good)",
-                  }}
-                />
-                <span className='truncate text-[14px] text-ink'>
-                  {c.active ? t(c.firing, c.vars) : t(c.ok, c.vars)}
-                </span>
-              </div>
-            ))}
-          </div>
-        );
-      })}
-    </>
-  );
-}
-
-/** Props the menu threads straight through to whichever pane is open. */
-export type AlertsTabData = Pick<
-  DeviceAlerts,
-  | "active"
-  | "history"
-  | "statusList"
-  | "firstSeen"
-  | "historianUp"
-  | "dishReachable"
-  | "routerReachable"
->;

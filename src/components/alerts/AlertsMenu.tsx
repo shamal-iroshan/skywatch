@@ -1,13 +1,12 @@
 // The alerts menu in the topbar: a bell with a live count, opening a popover
-// with three tabs — Active (firing now), History (the historian's log), and
-// Status (every check on both devices, green when clear, like the dish's own
-// Debug > Status list).
+// with two tabs — Active (firing now) and History (the historian's log). The
+// full list of device checks lives on the dashboard's terminal card instead.
 //
 // Named for what it is rather than the glyph that opens it; the bell is only the
 // trigger, and it is the one piece here that really is a bell.
 //
 
-import { Fragment, forwardRef, useState } from "react";
+import { forwardRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { cn } from "@/lib/utils";
 import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover";
@@ -21,7 +20,7 @@ import {
 } from "../../lib/alertSound";
 import { BellIcon } from "../../assets/icons/BellIcon";
 import { SpeakerIcon } from "../../assets/icons/SpeakerIcon";
-import { ActiveTab, HistoryTab, StatusTab } from "./AlertsTabs";
+import { ActiveTab, HistoryTab } from "./AlertsTabs";
 import { ALERTS_TABS, type AlertsTab } from "./alertsPanelTabs";
 import { SEVERITY_COLOR } from "./alertFormat";
 
@@ -111,8 +110,7 @@ export function AlertsMenu({
       playAlertSound("advisory");
     }
   };
-  const { active, statusList, history, routerReachable, historianUp, dishReachable, firstSeen } =
-    alerts;
+  const { active, history, historianUp, firstSeen } = alerts;
   const activeCount = active.length;
   const badgeColor = activeCount > 0 ? SEVERITY_COLOR[active[0].severity] : "var(--ink-muted)";
 
@@ -154,32 +152,26 @@ export function AlertsMenu({
 
         <div className='flex items-center gap-5 px-4'>
           {ALERTS_TABS.map(({ key, label }) => (
-            <Fragment key={key}>
-              {/* Status is the live health list, not an alert feed: set apart by a
-                  short rule, the height of the text — not a full-height border. */}
-              {key === "status" && (
-                <span className='h-3.5 w-px shrink-0 bg-hairline' aria-hidden='true' />
+            <button
+              key={key}
+              onClick={() => setTab(key)}
+              className={cn(
+                BTN_RESET,
+                "-mb-px flex items-center gap-1.5 border-0 border-b-2 border-solid border-transparent py-1.5 text-[13px] transition-colors",
+                tab === key ? "font-semibold text-ink" : "text-ink-muted",
               )}
-              <button
-                onClick={() => setTab(key)}
-                className={cn(
-                  BTN_RESET,
-                  "-mb-px flex items-center gap-1.5 border-0 border-b-2 border-solid border-transparent py-1.5 text-[13px] transition-colors",
-                  tab === key ? "font-semibold text-ink" : "text-ink-muted",
-                )}
-                style={tab === key ? { borderBottomColor: "var(--ink)" } : undefined}
-              >
-                {t(label)}
-                {key === "active" && activeCount > 0 && (
-                  <span
-                    className='flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white'
-                    style={{ background: badgeColor }}
-                  >
-                    {activeCount}
-                  </span>
-                )}
-              </button>
-            </Fragment>
+              style={tab === key ? { borderBottomColor: "var(--ink)" } : undefined}
+            >
+              {t(label)}
+              {key === "active" && activeCount > 0 && (
+                <span
+                  className='flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-bold text-white'
+                  style={{ background: badgeColor }}
+                >
+                  {activeCount}
+                </span>
+              )}
+            </button>
           ))}
         </div>
 
@@ -188,13 +180,6 @@ export function AlertsMenu({
             <ActiveTab active={active} history={history} firstSeen={firstSeen} />
           )}
           {tab === "history" && <HistoryTab history={history} historianUp={historianUp} />}
-          {tab === "status" && (
-            <StatusTab
-              statusList={statusList}
-              dishReachable={dishReachable}
-              routerReachable={routerReachable}
-            />
-          )}
         </div>
       </PopoverContent>
     </Popover>

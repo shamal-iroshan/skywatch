@@ -977,7 +977,6 @@
     "deviceSystem": "System",
     "tabActive": "Active",
     "tabHistory": "History",
-    "tabStatus": "Status",
     "firingTitle": "{{device}} alert",
     "clearedTitle": "{{device}} alert cleared",
     "severityCritical": "Critical",
@@ -989,7 +988,6 @@
     "startedAgo": "started {{when}}",
     "seenAgo": "seen {{when}}",
     "lastedCleared": "lasted {{span}} · cleared {{when}}",
-    "offlineLastKnown": "Starlink offline · last known status",
     "dataLimit": {
       "connectAdvice": "Connect your Starlink account to have Skywatch pause a device when it reaches its allowance.",
       "timeOk": "{{subject}} has time left",

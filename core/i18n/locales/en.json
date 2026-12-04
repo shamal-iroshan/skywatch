@@ -192,6 +192,20 @@
     "fromAgo": "from {{when}}",
     "lastKnown": "last known"
   },
+  "health": {
+    "title": "Health checks",
+    "allPassing_one": "{{count}} check passing",
+    "allPassing_other": "All {{count}} checks passing",
+    "needAttention_one": "{{count}} needs attention",
+    "needAttention_other": "{{count}} need attention",
+    "noProblems": "No problems found",
+    "notAnswering": "Not answering · last known",
+    "checking": "Checking…",
+    "bypassed": "Bypassed · no checks to run",
+    "absent": "No Starlink router found",
+    "showAll": "Show all checks",
+    "hidePassing": "Hide passing checks"
+  },
   "obstruction": {
     "title": "Obstructions",
     "waiting": "Waiting for obstruction data…",

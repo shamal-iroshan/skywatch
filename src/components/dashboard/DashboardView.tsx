@@ -9,6 +9,7 @@ import type { DishStatusJson, DishObstructionMapJson } from "@core/dishClient";
 import { readRouterLatencyMs, type OutageEvent, type TelemetrySample } from "@core/telemetry";
 import type { OutageReport } from "@core/postmortem";
 import type { DishConnectionState } from "../../hooks/useDishTelemetry";
+import type { DeviceAlerts } from "../../hooks/useDeviceAlerts";
 import type { LiveSparklines } from "../../hooks/useLiveReadings";
 import { gradeColorVar } from "@core/latencySummary";
 import { StatTile, type StatTileProps as StatTileConfig } from "./StatTile";
@@ -52,6 +53,8 @@ interface DashboardViewProps {
    *  badge keys off this, not the raw connectionState, so a blip doesn't flash it. */
   stale: boolean;
   obstructionMap: DishObstructionMapJson | null;
+  /** Feeds the terminal card's health checks. */
+  deviceAlerts: DeviceAlerts;
   liveDownlink: { value: string; unit: string };
   liveUplink: { value: string; unit: string };
   sparklines: LiveSparklines;
@@ -80,6 +83,7 @@ export function DashboardView({
   connectionState,
   stale,
   obstructionMap,
+  deviceAlerts,
   liveDownlink,
   liveUplink,
   sparklines,
@@ -300,7 +304,12 @@ export function DashboardView({
       {/* The terminal's own facts, full width */}
       <section className='flex flex-col'>
         {status ? (
-          <DishTerminalCard status={status} stale={stale} onExpand={onExpandTerminal} />
+          <DishTerminalCard
+            status={status}
+            health={deviceAlerts}
+            stale={stale}
+            onExpand={onExpandTerminal}
+          />
         ) : (
           <SectionCard
             title={t("navigation.dishTerminal")}

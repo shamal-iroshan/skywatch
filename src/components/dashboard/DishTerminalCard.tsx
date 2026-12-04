@@ -1,4 +1,5 @@
-// Hardware, alignment, GPS, and network facts from the live status message.
+// Hardware, alignment, GPS, and network facts from the live status message,
+// followed by the health checks both devices report.
 
 import type { DishStatusJson, DishReadyStatesJson } from "@core/dishClient";
 import { useTranslation } from "react-i18next";
@@ -15,6 +16,7 @@ import { FactGrid, FactRow } from "../ui/fact-row";
 import { DishIcon } from "../../assets/icons/DishIcon";
 import { ExpandIcon } from "../../assets/icons/ExpandIcon";
 import { formatServiceClass } from "./serviceClass";
+import { HealthChecks, type HealthChecksData } from "./HealthChecks";
 
 /** Why downlink is capped, if it is. NO_LIMIT / NO_RESTRICTION read as "none". */
 function formatBandwidthLimit(reason: string | undefined, t: TFunction): string {
@@ -75,12 +77,15 @@ function signalCondition(status: DishStatusJson, t: TFunction): DeviceFact {
 
 export function DishTerminalCard({
   status,
+  health,
   expanded = false,
   stale = false,
   lastStatusAtMs = null,
   onExpand,
 }: {
   status: DishStatusJson;
+  /** Every dish and router check, from useDeviceAlerts. */
+  health: HealthChecksData;
   /** True in the popup: renders bare (no card chrome/title) inside the panel.
    *  Both views show every fact; the panel just gives it its own width. */
   expanded?: boolean;
@@ -213,7 +218,6 @@ export function DishTerminalCard({
           </span>
         )}
         <div className='flex items-center gap-2.5'>
-          {/* Same wording as the alerts panel's Status header for this state. */}
           {stale && (
             <span className='text-[12px]' style={{ color: "var(--status-critical)" }}>
               {/* "last known" alone left the reader unable to tell a five-second
@@ -256,6 +260,11 @@ export function DishTerminalCard({
           </FactRow>
         ))}
       </FactGrid>
+      <HealthChecks
+        data={health}
+        routerPresence={stale ? null : routerPresence(status)}
+        defaultShowAll={expanded}
+      />
     </div>
   );
 }

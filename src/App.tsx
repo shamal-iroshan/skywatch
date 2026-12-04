@@ -152,6 +152,7 @@ export default function App() {
                 connectionState={telemetry.connectionState}
                 stale={telemetry.stale}
                 obstructionMap={telemetry.obstructionMap}
+                deviceAlerts={deviceAlerts}
                 liveDownlink={liveDownlink}
                 liveUplink={liveUplink}
                 sparklines={sparklines}
@@ -184,7 +185,12 @@ export default function App() {
           onClose={() => setOpenPanel(null)}
           size='xxl'
         >
-          <DishTerminalCard status={status} stale={telemetry.stale} expanded />
+          <DishTerminalCard
+            status={status}
+            health={deviceAlerts}
+            stale={telemetry.stale}
+            expanded
+          />
         </DetailsModal>
       )}
       {/* Speed test modal */}

@@ -6,10 +6,13 @@
 
 import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 
+/** A held state lights in the accent, the same way the rest of the app marks "on". */
 const roundControl =
   "inline-flex h-[30px] w-[30px] cursor-pointer items-center justify-center rounded-md " +
-  "border border-[#2a2a2a] bg-[#0a0a0a] text-[13px] text-[#a6a6a6] hover:text-[#f2f2f2] " +
-  "aria-pressed:border-[#444444] aria-pressed:bg-[#1f1f1f] aria-pressed:text-[#f2f2f2]";
+  "border border-hairline bg-surface text-[13px] text-ink-secondary transition-colors " +
+  "duration-[120ms] hover:text-foreground " +
+  "aria-pressed:border-[color-mix(in_srgb,var(--accent)_45%,transparent)] " +
+  "aria-pressed:bg-[color-mix(in_srgb,var(--accent)_12%,transparent)] aria-pressed:text-(--accent)";
 
 /** One of the round controls over the sky. The label is both the tooltip and the
  *  accessible name, so the two can never drift apart; `pressed` marks a control

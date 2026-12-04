@@ -2,7 +2,8 @@
 //
 // The ticks exist because a bare range input gives no clue how many positions it
 // has; one tick per snapshot makes the slidable points visible, and the final
-// green one is the live map rather than a stored frame.
+// green one is the live map rather than a stored frame. The chosen stop is lit
+// in the accent, like the thumb that sits on it.
 
 import { useTranslation } from "react-i18next";
 import { useTimeLocale } from "../../hooks/useTimeLocale";
@@ -51,7 +52,7 @@ export function ObstructionTimeLapse({
                       ? "bg-status-critical"
                       : "bg-status-good"
                     : isActive
-                      ? "bg-ink"
+                      ? "bg-(--accent)"
                       : "bg-ink-muted"
                 }`}
               />
@@ -60,7 +61,7 @@ export function ObstructionTimeLapse({
         </div>
         <input
           type='range'
-          className='relative z-[1] h-[3px] w-full accent-ink'
+          className='relative z-[1] h-[3px] w-full accent-(--accent)'
           min={0}
           max={snapshots.length}
           step={1}

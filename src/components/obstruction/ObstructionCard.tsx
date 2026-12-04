@@ -66,8 +66,8 @@ export function ObstructionCard({
           the block it sits under — the bottom one ran half the card and reached
           95% black, which put a wash over the whole lower dome, the half the
           unmapped skirt fills. */}
-      <div className='pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[#000000a6] to-transparent' />
-      <div className='pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[#00000099] to-transparent' />
+      <div className='pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[color-mix(in_srgb,var(--page)_70%,transparent)] to-transparent' />
+      <div className='pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[color-mix(in_srgb,var(--page)_60%,transparent)] to-transparent' />
 
       <div className='pointer-events-none absolute inset-x-0 top-0 flex items-center justify-between gap-3 px-4 py-3.5'>
         <span className='text-[14px] font-semibold'>{t("obstruction.title")}</span>
@@ -106,7 +106,7 @@ export function ObstructionCard({
         <ObstructionStats obstructionStats={obstructionStats} centred />
         {/* Over a live scene the callout takes a near-opaque dark ground, so the
             dots behind it don't read through the text. */}
-        <Callout className='mt-3 border-[#ffffff1f] bg-[#000000a6]'>
+        <Callout className='mt-3 border-hairline bg-[color-mix(in_srgb,var(--page)_80%,transparent)]'>
           {fractionObstructed < 0.005
             ? t("obstruction.clearViewNote")
             : t("obstruction.obstructedNote")}

@@ -1,5 +1,5 @@
-// Legend and stat blocks under the dome. The standard card shows the obstruction
-// half; the immersive view adds the satellite entries and the live feed stats.
+// Legend and stat blocks for the dome. The dashboard card shows the obstruction
+// half as a grid; the sky view's dock shows everything as one divided strip.
 
 import { useTranslation } from "react-i18next";
 import type { DishObstructionStatsJson } from "@core/dishClient";
@@ -21,7 +21,7 @@ function LegendEntry({ color, label }: { color: string; label: string }) {
   );
 }
 
-/** The obstruction-map key. `withServing` adds the amber entry, which only the
+/** The obstruction-map key. `withServing` adds the accent entry, which only the
  *  satellite view has anything to key — its craft are recognisable models, so
  *  the only colour worth naming is the one that marks the serving one.
  *  `centred` is for chrome floating over a scene, where a centred row reads as
@@ -43,39 +43,62 @@ export function ObstructionKey({
       <LegendEntry color='var(--sky-clear)' label={t("obstruction.legendClear")} />
       <LegendEntry color='var(--sky-partial)' label={t("obstruction.legendPartial")} />
       <LegendEntry color='var(--sky-obstructed)' label={t("obstruction.legendObstructions")} />
-      {withServing && (
-        <LegendEntry color='var(--chart-warm)' label={t("obstruction.legendServing")} />
-      )}
+      {withServing && <LegendEntry color='var(--accent)' label={t("obstruction.legendServing")} />}
     </div>
   );
 }
+
+type StatsVariant = "grid" | "strip";
+
+/** One strip cell: hairline-divided, so the row reads as an instrument readout.
+ *  Sized from its content, so a long figure is never the one that gets cut. */
+const stripCell = "min-w-[128px] flex-auto border-r border-hairline px-4 py-2.5 last:border-r-0";
 
 function Stat({
   label,
   value,
   tip,
-  fullWidth,
+  wide,
   centred,
+  accent,
+  variant,
 }: {
   label: string;
   value: string;
   tip?: string;
-  fullWidth?: boolean;
+  /** Spans both grid columns, or takes a double share of the strip. */
+  wide?: boolean;
   centred?: boolean;
+  /** Paints the value in the accent: the serving satellite's colour. */
+  accent?: boolean;
+  variant: StatsVariant;
 }) {
+  const strip = variant === "strip";
   return (
     <div
-      className={centred ? "text-center" : undefined}
-      style={fullWidth ? { gridColumn: "1 / -1" } : undefined}
+      data-slot='sky-stat'
+      className={
+        strip ? `${stripCell}${wide ? " grow-[2]" : ""}` : centred ? "text-center" : undefined
+      }
+      style={!strip && wide ? { gridColumn: "1 / -1" } : undefined}
     >
       {tip ? (
-        <StatLabel className='block' tip={tip}>
+        <StatLabel className={strip ? "flex text-[11px]" : "block"} tip={tip}>
           {label}
         </StatLabel>
       ) : (
-        <span className='block text-[11.5px] font-medium text-muted-foreground'>{label}</span>
+        <span
+          className={`block font-medium text-muted-foreground ${strip ? "text-[11px]" : "text-[11.5px]"}`}
+        >
+          {label}
+        </span>
       )}
-      <span className='font-mono text-[14px] font-semibold tabular-nums'>{value}</span>
+      <span
+        className={`font-mono font-semibold tabular-nums ${strip ? "block truncate text-[13.5px]" : "text-[14px]"}`}
+        style={accent ? { color: "var(--accent)" } : undefined}
+      >
+        {value}
+      </span>
     </div>
   );
 }
@@ -85,27 +108,40 @@ export function ObstructionStats({
   obstructionStats,
   satellites,
   centred = false,
+  variant = "grid",
+  obstructedTip,
 }: {
   obstructionStats?: DishObstructionStatsJson;
   /** Omitted on the standard card, which shows obstruction figures only. */
   satellites?: SatelliteFeed;
   /** Centres each figure in its column, for chrome floating over a scene. */
   centred?: boolean;
+  /** "strip" lays every figure out in one hairline-divided row; with a feed that
+   *  isn't live yet its cells hold a dash, so the row never jumps. */
+  variant?: StatsVariant;
+  /** An explanation for the obstructed figure. */
+  obstructedTip?: string;
 }) {
   const { t } = useTranslation();
   const fractionObstructed = obstructionStats?.fractionObstructed ?? 0;
   const validHours = (obstructionStats?.validS ?? 0) / 3600;
   const stats = satellites?.stats;
-  const showFeed = satellites?.feedState === "active" && stats !== undefined;
+  const feedLive = satellites?.feedState === "active" && stats !== undefined;
+  const strip = variant === "strip";
+  const showFeed = feedLive || (strip && satellites !== undefined);
+  const dash = "—";
 
   return (
-    <div className={skyStatsClass}>
+    <div className={strip ? "flex flex-wrap" : skyStatsClass}>
       <Stat
+        variant={variant}
         centred={centred}
         label={t("metrics.skyObstructed")}
         value={`${(fractionObstructed * 100).toFixed(2)}%`}
+        tip={obstructedTip}
       />
       <Stat
+        variant={variant}
         centred={centred}
         label={t("obstruction.observedFor")}
         value={t("obstruction.observedHours", { hours: validHours.toFixed(1) })}
@@ -113,33 +149,45 @@ export function ObstructionStats({
       {showFeed && (
         <>
           <Stat
+            variant={variant}
             label={t("obstruction.satellitesOverhead")}
-            value={t("obstruction.overheadValue", {
-              inView: stats.inViewCount,
-              serviceable: stats.serviceableCount,
-            })}
+            value={
+              feedLive
+                ? t("obstruction.overheadValue", {
+                    inView: stats.inViewCount,
+                    serviceable: stats.serviceableCount,
+                  })
+                : dash
+            }
             tip={t("obstruction.satellitesOverheadTip")}
           />
           <Stat
+            variant={variant}
             label={t("obstruction.next30Min")}
             value={
-              stats.forecastMinServiceable30m === null
-                ? "…"
-                : t("obstruction.serviceableCount", { count: stats.forecastMinServiceable30m })
+              !feedLive
+                ? dash
+                : stats.forecastMinServiceable30m === null
+                  ? "…"
+                  : t("obstruction.serviceableCount", { count: stats.forecastMinServiceable30m })
             }
             tip={t("obstruction.next30MinTip")}
           />
           <Stat
-            fullWidth
+            variant={variant}
+            wide
+            accent={strip && feedLive && stats.servingCandidate !== null}
             label={t("obstruction.likelyServing")}
             value={
-              stats.servingCandidate
-                ? t("obstruction.servingValue", {
-                    name: stats.servingCandidate.name,
-                    elevation: stats.servingCandidate.elevationDeg.toFixed(0),
-                    range: stats.servingCandidate.rangeKm.toFixed(0),
-                  })
-                : t("obstruction.noneAbove25")
+              !feedLive
+                ? dash
+                : stats.servingCandidate
+                  ? t("obstruction.servingValue", {
+                      name: stats.servingCandidate.name,
+                      elevation: stats.servingCandidate.elevationDeg.toFixed(0),
+                      range: stats.servingCandidate.rangeKm.toFixed(0),
+                    })
+                  : t("obstruction.noneAbove25")
             }
             tip={t("obstruction.likelyServingTip")}
           />

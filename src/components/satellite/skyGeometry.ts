@@ -33,6 +33,9 @@ export interface SkySurvey {
  * shader receives this same vector as a uniform, which is why it is exported
  * rather than kept private — one light, or the scene stops being consistent.
  */
+/** A colour as 0–1 components, the form the mesh buffers carry. */
+export type Rgb = readonly [number, number, number];
+
 export const LIGHT = ((): [number, number, number] => {
   const l: [number, number, number] = [-0.3, 0.9, -0.2];
   const m = Math.hypot(...l);
@@ -229,10 +232,12 @@ export function buildTerrain() {
         const midX = (a[0] + b[0] + c[0]) / 3,
           midZ = (a[2] + b[2] + c[2]) / 3;
         const fade = Math.min(1, Math.hypot(midX, midZ) / EXTENT);
-        const base = 0.32 + light * 0.42;
-        const cr = base * (0.72 - 0.28 * fade);
-        const cg = base * (0.78 - 0.26 * fade);
-        const cb = base * (0.88 - 0.18 * fade);
+        // Dark cool slate, a few steps above the page so the ground reads as a
+        // surface without turning into a grey slab on the night backdrop.
+        const base = 0.14 + light * 0.2;
+        const cr = base * (0.62 - 0.24 * fade);
+        const cg = base * (0.72 - 0.24 * fade);
+        const cb = base * (0.88 - 0.2 * fade);
         for (const p of [a, b, c]) out.push(p[0], p[1], p[2], cr, cg, cb);
       }
     }
@@ -328,13 +333,12 @@ const GLYPHS: Record<string, number[][][]> = {
  * the mesh program. Mirrors the dashboard dome: 96 segments with every other one
  * drawn, and the letters set out at radius 1.14, lying flat and reading outward.
  */
-export function buildCompass() {
+export function buildCompass(tint: Rgb) {
   const out: number[] = [];
   // The ground is only flat inside radius 0.9; past that its ridges reach ~0.03,
   // so the ring has to sit above them or it gets eaten in patches.
   const LIFT = 0.06;
-  const push = (x: number, z: number, tint: number) =>
-    out.push(x, LIFT, z, tint * 0.86, tint * 0.9, tint);
+  const push = (x: number, z: number) => out.push(x, LIFT, z, ...tint);
 
   // Radial ticks (like the app's bezel), each is a short
   // quad pointing outward from the centre — quads because a 1px GL line can't be
@@ -344,7 +348,6 @@ export function buildCompass() {
   const R0 = 0.99,
     R1 = 1.05; // inner/outer radius of each tick
   const HALF = 0.006 / 2; // half the tangential thickness
-  const TINT = 0.45;
   for (let i = 0; i < TICKS; i++) {
     const a = (i / TICKS) * Math.PI * 2;
     const dx = Math.sin(a),
@@ -359,12 +362,12 @@ export function buildCompass() {
     const a2: [number, number] = [inx + tx * HALF, inz + tz * HALF];
     const b1: [number, number] = [outx - tx * HALF, outz - tz * HALF];
     const b2: [number, number] = [outx + tx * HALF, outz + tz * HALF];
-    push(a1[0], a1[1], TINT);
-    push(a2[0], a2[1], TINT);
-    push(b2[0], b2[1], TINT);
-    push(a1[0], a1[1], TINT);
-    push(b2[0], b2[1], TINT);
-    push(b1[0], b1[1], TINT);
+    push(a1[0], a1[1]);
+    push(a2[0], a2[1]);
+    push(b2[0], b2[1]);
+    push(a1[0], a1[1]);
+    push(b2[0], b2[1]);
+    push(b1[0], b1[1]);
   }
   return new Float32Array(out);
 }
@@ -375,10 +378,9 @@ export function buildCompass() {
  * glyph stroke becomes a ribbon of the given width, laid flat on the ground and
  * reading outward, matching where buildCompass sets the ring.
  */
-export function buildCompassLabels() {
+export function buildCompassLabels({ north, other }: { north: Rgb; other: Rgb }) {
   const out: number[] = [];
-  const push = (x: number, z: number, tint: number) =>
-    out.push(x, 0.06, z, tint * 0.86, tint * 0.9, tint);
+  const push = (x: number, z: number, tint: Rgb) => out.push(x, 0.06, z, ...tint);
   const SIZE = 0.13;
   const WIDTH = 0.015; // stroke thickness of the letters
   for (const [label, azimuth] of CARDINALS) {
@@ -388,7 +390,8 @@ export function buildCompassLabels() {
       rz = Math.sin(azimuth);
     const ux = Math.sin(azimuth),
       uz = -Math.cos(azimuth);
-    const tint = label === "N" ? 0.8 : 0.46;
+    // North carries the accent: it is the one letter you orient by.
+    const tint = label === "N" ? north : other;
     const world = (gx: number, gy: number): [number, number] => {
       const dx = (gx - 0.5) * SIZE,
         dy = (gy - 0.5) * SIZE;

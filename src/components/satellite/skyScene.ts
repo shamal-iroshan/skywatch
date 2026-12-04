@@ -89,9 +89,6 @@ const PICK_RADIUS_PX = 26;
  *  the camera (1.0 grazes the hull). */
 const DISH_CLEARANCE = 1.1;
 
-/** Matches the dashboard's dark --page (#000000) so the canvas and the chrome agree. */
-const FOG: [number, number, number] = [0, 0, 0];
-
 /** "#rrggbb" or "rgb(r, g, b)" → 0–1 components; null if it is neither. */
 function parseColor(value: string): [number, number, number] | null {
   const hex = /^#([0-9a-f]{6})$/i.exec(value.trim());
@@ -110,12 +107,12 @@ function parseColor(value: string): [number, number, number] | null {
 }
 
 /**
- * The survey palette, read from the tokens as they resolve ON THE CANVAS rather
+ * The scene palette, read from the tokens as they resolve ON THE CANVAS rather
  * than on the document. The sky view pins itself to the dark set with a
  * `data-theme` on its own wrapper, so the document still carries whatever theme
  * the app is in — reading there would paint a light-mode dome onto a night sky.
  */
-function surveyPalette(canvas: HTMLCanvasElement) {
+function scenePalette(canvas: HTMLCanvasElement) {
   const style = getComputedStyle(canvas);
   const read = (name: string, fallback: [number, number, number]) =>
     parseColor(style.getPropertyValue(name)) ?? fallback;
@@ -124,6 +121,13 @@ function surveyPalette(canvas: HTMLCanvasElement) {
     clear: read("--sky-clear", [1, 1, 1]),
     partial: read("--sky-partial", [0.431, 0.059, 0.059]),
     obstructed: read("--sky-obstructed", [0.961, 0.118, 0.118]),
+    // Clear colour and fog: the page itself, so the sky and the chrome around
+    // it are one surface.
+    backdrop: read("--page", [0.043, 0.055, 0.075]),
+    // The beam and the north mark: the app's accent.
+    accent: read("--accent", [0.176, 0.831, 0.749]),
+    trail: read("--ink-secondary", [0.604, 0.647, 0.706]),
+    compass: read("--ink-muted", [0.4, 0.443, 0.498]),
   };
 }
 
@@ -192,8 +196,8 @@ export function createSkyScene(
     ["aPos", "aNormal", "aColor", "iOffset", "iRight", "iUp", "iForward"],
     ["uMvp", "uScale", "uFog", "uLight"],
   );
-  const beamPass = locate(programs.beam, ["aPos", "aAcross", "aAlong"], ["uMvp"]);
-  const trailPass = locate(programs.trail, ["aPos", "aAcross", "aGlow"], ["uMvp"]);
+  const beamPass = locate(programs.beam, ["aPos", "aAcross", "aAlong"], ["uMvp", "uColor"]);
+  const trailPass = locate(programs.trail, ["aPos", "aAcross", "aGlow"], ["uMvp", "uColor"]);
 
   const buffer = (data: Float32Array, usage: number = gl.STATIC_DRAW) => {
     const b = gl.createBuffer()!;
@@ -208,7 +212,8 @@ export function createSkyScene(
     gl.vertexAttribPointer(location, size, gl.FLOAT, false, stride, offset);
   };
 
-  const palette = surveyPalette(canvas);
+  const palette = scenePalette(canvas);
+  const fog = palette.backdrop;
   let survey = initialSurvey;
   let trimUnmapped = initialTrim;
   let domeData = buildDomePoints(survey, trimUnmapped);
@@ -217,8 +222,8 @@ export function createSkyScene(
   let dishData = dish.data;
   const starData = stars ? buildStars() : null;
   const terrainData = buildTerrain();
-  const compassData = buildCompass();
-  const labelData = buildCompassLabels();
+  const compassData = buildCompass(palette.compass);
+  const labelData = buildCompassLabels({ north: palette.accent, other: palette.compass });
 
   const domeBuffer = buffer(domeData, gl.DYNAMIC_DRAW);
   const starBuffer = starData ? buffer(starData) : null;
@@ -311,6 +316,7 @@ export function createSkyScene(
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, beamVerts);
     gl.useProgram(beamPass.program);
     gl.uniformMatrix4fv(beamPass.uniform.uMvp, false, mvp);
+    gl.uniform3f(beamPass.uniform.uColor, ...palette.accent);
     const stride = BEAM_FLOATS_PER_VERTEX * 4;
     attribute(beamPass.attribute.aPos, 3, stride, 0);
     attribute(beamPass.attribute.aAcross, 1, stride, 12);
@@ -327,6 +333,7 @@ export function createSkyScene(
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, trailVerts.subarray(0, floats));
     gl.useProgram(trailPass.program);
     gl.uniformMatrix4fv(trailPass.uniform.uMvp, false, mvp);
+    gl.uniform3f(trailPass.uniform.uColor, ...palette.trail);
     const stride = TRAIL_FLOATS_PER_VERTEX * 4;
     attribute(trailPass.attribute.aPos, 3, stride, 0);
     attribute(trailPass.attribute.aAcross, 1, stride, 12);
@@ -400,11 +407,14 @@ export function createSkyScene(
     canvas.width = canvas.clientWidth * dpr;
     canvas.height = canvas.clientHeight * dpr;
   };
-  addEventListener("resize", resize);
+  // The canvas follows its container, not the window: the sky view's stage
+  // grows and shrinks as its bars come and go, with no window resize at all.
+  const resizeObserver = new ResizeObserver(resize);
+  resizeObserver.observe(canvas);
   resize();
 
   gl.enable(gl.DEPTH_TEST);
-  gl.clearColor(FOG[0], FOG[1], FOG[2], 1);
+  gl.clearColor(fog[0], fog[1], fog[2], 1);
 
   /** Draw an interleaved position+colour mesh with the mesh program. */
   const drawMesh = (target: WebGLBuffer, count: number) => {
@@ -428,7 +438,7 @@ export function createSkyScene(
   function drawGround(mvp: Float32Array) {
     gl.useProgram(meshPass.program);
     gl.uniformMatrix4fv(meshPass.uniform.uMvp, false, mvp);
-    gl.uniform3f(meshPass.uniform.uFog, FOG[0], FOG[1], FOG[2]);
+    gl.uniform3f(meshPass.uniform.uFog, ...fog);
     drawMesh(terrainBuffer, terrainData.length / 6);
     drawMesh(dishBuffer, dishData.length / 6);
     drawMesh(compassBuffer, compassData.length / 6);
@@ -440,7 +450,7 @@ export function createSkyScene(
     gl.useProgram(satPass.program);
     gl.uniformMatrix4fv(satPass.uniform.uMvp, false, mvp);
     gl.uniform1f(satPass.uniform.uScale, SATELLITE_SIZE);
-    gl.uniform3f(satPass.uniform.uFog, FOG[0], FOG[1], FOG[2]);
+    gl.uniform3f(satPass.uniform.uFog, ...fog);
     gl.uniform3f(satPass.uniform.uLight, LIGHT[0], LIGHT[1], LIGHT[2]);
     const bind = (location: number, target: WebGLBuffer, divisor: number) => {
       gl.bindBuffer(gl.ARRAY_BUFFER, target);
@@ -477,7 +487,7 @@ export function createSkyScene(
     gl.uniform3f(uniform.uClear, ...palette.clear);
     gl.uniform3f(uniform.uPartial, ...palette.partial);
     gl.uniform3f(uniform.uObstructed, ...palette.obstructed);
-    gl.uniform3f(uniform.uFog, FOG[0], FOG[1], FOG[2]);
+    gl.uniform3f(uniform.uFog, ...fog);
     gl.bindBuffer(gl.ARRAY_BUFFER, domeBuffer);
     attribute(dotPass.attribute.aData, 4, 16, 0);
     if (domeVisible) gl.drawArrays(gl.POINTS, 0, domeData.length / 4);
@@ -589,7 +599,7 @@ export function createSkyScene(
     dispose() {
       cancelAnimationFrame(frameHandle);
       camera.dispose();
-      removeEventListener("resize", resize);
+      resizeObserver.disconnect();
     },
   };
 }

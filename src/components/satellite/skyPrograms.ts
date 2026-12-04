@@ -46,7 +46,7 @@ precision mediump float;
 void main() {
   vec2 d = gl_PointCoord - 0.5;
   if (dot(d, d) > 0.25) discard;
-  gl_FragColor = vec4(0.85, 0.88, 0.95, 0.75);
+  gl_FragColor = vec4(0.78, 0.84, 0.94, 0.6);
 }`;
 
 const MESH_VERTEX = `
@@ -79,28 +79,30 @@ void main() {
 
 // A soft-edged ribbon from the dish to the serving satellite. Additive blending
 // and a squared falloff across its width give the glow, rather than a hard line.
+// Its colour is the accent token, the view's word for "serving".
 const BEAM_VERTEX = `
 attribute vec3 aPos; attribute float aAcross; attribute float aAlong; uniform mat4 uMvp;
 varying float vAcross; varying float vAlong;
 void main() { vAcross = aAcross; vAlong = aAlong; gl_Position = uMvp * vec4(aPos, 1.0); }`;
 
 const BEAM_FRAGMENT = `
-precision mediump float; varying float vAcross; varying float vAlong;
+precision mediump float; varying float vAcross; varying float vAlong; uniform vec3 uColor;
 void main() {
   float edge = 1.0 - abs(vAcross);
   float core = pow(clamp(edge, 0.0, 1.0), 2.2);
   // Fade the base so the ribbon emerges from the dish instead of blooming a bright
   // blob where it overlaps the panel (additive over the white face).
   core *= smoothstep(0.0, 0.06, vAlong);
-  gl_FragColor = vec4(vec3(0.92, 0.95, 1.0) * core, core);
+  gl_FragColor = vec4(uColor * core, core);
 }`;
 
 // The satellite trail: a camera-facing ribbon down each path, feathered across
 // its width and faded along its length so it reads as a wisp of light rather
 // than a drawn line. Additive, like the beam — light in the dark, not paint.
-// White for every craft: sunlight off the hull, not an exhaust flame, so the
-// serving satellite is told apart by its dot alone. `aAcross` is -1..1
-// edge-to-edge; `aGlow` is the combined length-fade and head brightness.
+// One cool tint for every craft (a uniform, from the ink tokens): sunlight off
+// the hull, not an exhaust flame, so the serving satellite is told apart by its
+// beam and tag alone. `aAcross` is -1..1 edge-to-edge; `aGlow` is the combined
+// length-fade and head brightness.
 const TRAIL_VERTEX = `
 attribute vec3 aPos; attribute float aAcross; attribute float aGlow;
 uniform mat4 uMvp;
@@ -111,7 +113,7 @@ void main() {
 }`;
 
 const TRAIL_FRAGMENT = `
-precision mediump float; varying float vAcross; varying float vGlow;
+precision mediump float; varying float vAcross; varying float vGlow; uniform vec3 uColor;
 void main() {
   // Soft-shouldered across the width: full down the spine, feathering to nothing
   // at the edges, so the ribbon has no hard rim.
@@ -119,7 +121,7 @@ void main() {
   float across = pow(clamp(edge, 0.0, 1.0), 1.6);
   float a = across * vGlow;
   // Additive blend multiplies rgb by this alpha, so one factor of a is enough.
-  gl_FragColor = vec4(1.0, 1.0, 1.0, a);
+  gl_FragColor = vec4(uColor, a);
 }`;
 
 export interface SkyPrograms {

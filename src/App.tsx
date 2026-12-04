@@ -9,6 +9,8 @@ import { usePanelRouting } from "./hooks/usePanelRouting";
 import { useOutageNotifications } from "./hooks/useOutageNotifications";
 import { useThermalEvents } from "./hooks/useThermalEvents";
 import { useDeviceAlerts } from "./hooks/useDeviceAlerts";
+import { useStoredState } from "./hooks/useStoredState";
+import { CHART_WINDOW_KEY, parseChartWindow } from "./lib/dashboardMeters";
 import { useOutageHistory, mergeOutages } from "./hooks/useOutageHistory";
 import { useOutageReports } from "./hooks/useOutageReports";
 import { toggleNotifications, useNotificationSwitch } from "./lib/notifications";
@@ -49,7 +51,7 @@ export default function App() {
     openNav,
     openSkyView,
   } = usePanelRouting();
-  const [windowMinutes, setWindowMinutes] = useState(15);
+  const [windowMinutes, setWindowMinutes] = useStoredState(CHART_WINDOW_KEY, parseChartWindow);
   const [networkDeviceKey, setNetworkDeviceKey] = useState<string | null>(null);
   const openNetworkDevice = useCallback(
     (entryKey: string) => {

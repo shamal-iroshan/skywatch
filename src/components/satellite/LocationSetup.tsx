@@ -21,7 +21,7 @@ const saveButton =
   "cursor-pointer rounded-full border-0 bg-primary px-5 py-[7px] font-sans text-[12.5px] " +
   "font-semibold text-primary-foreground transition-opacity duration-[120ms] enabled:hover:opacity-85";
 /** The two fallbacks are secondary to pasting coordinates, so they carry no
- *  button chrome at all — an icon and its label, over the glass. */
+ *  button chrome at all — just an icon and its label. */
 const sourceButton =
   "inline-flex cursor-pointer items-center gap-1.5 border-0 bg-transparent p-0 font-sans " +
   "text-[12.5px] font-semibold text-ink-secondary transition-colors duration-[120ms] " +
@@ -65,10 +65,8 @@ export function LocationSetup({
   };
 
   return (
-    // Sunk a shade darker than the panel it sits in, and the one surface here
-    // that blurs: it carries an input and its instructions, so the sky moving
-    // behind it has to be pushed out of focus rather than read through.
-    <div className='mt-3 flex flex-col gap-2.5 rounded-md border border-[#2a2a2a] bg-[#0f0f0f] px-3 py-3'>
+    // No box of its own: it sits in the site popover, which is the surface.
+    <div className='flex flex-col gap-2.5'>
       <p className='text-[12.5px] leading-[1.5] text-ink-secondary'>
         <Trans i18nKey='satellite.locationHelp' components={{ strong: <strong /> }} />
       </p>

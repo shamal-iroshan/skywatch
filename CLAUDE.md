@@ -118,6 +118,12 @@ Minimal, flat, bordered surfaces. No blur, glass or heavy shadows.
   side by side, events log; dish terminal facts full width at the bottom. The owner wanted
   this to look clearly different from Dishylink's layout; keep it distinct.
 - Settings → App tab ends with an About row (version, GitHub, Ko-fi).
+- Sky view (`satellite/SatelliteView.tsx`, opened from the Obstructions card): HUD layout,
+  solid top bar (`SkyTopBar`: status chip, site popover `SkySiteButton`, controls), the WebGL
+  stage, and a dock (`SkyDock`: `ObstructionStats variant="strip"`, time-lapse, key).
+  Nothing floats over the sky except what is pinned to a satellite. The scene reads its
+  colours from tokens on the canvas (`--page` backdrop, `--accent` beam + north + "serving",
+  `--ink-*` trails/compass) in `skyScene.ts`; teal accent = serving satellite.
 
 ## Tests that pin visuals (don't break these)
 

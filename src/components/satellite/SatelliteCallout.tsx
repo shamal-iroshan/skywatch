@@ -23,19 +23,19 @@ export const SatelliteCallout = forwardRef<
   return (
     <div
       ref={ref}
-      // Same glass as the panels over the sky, so a tapped satellite's card
-      // belongs to the scene rather than sitting on it.
-      className='pointer-events-auto absolute z-[6] min-w-[176px] rounded-md border border-[#2a2a2a] bg-[#0f0f0f] px-3 pt-[9px] pb-2.5'
+      // The same flat surface as the bars around the stage, so a tapped
+      // satellite's card reads as part of the instrument.
+      className='pointer-events-auto absolute z-[6] min-w-[184px] rounded-md border border-hairline bg-surface px-3 pt-[9px] pb-2.5 [box-shadow:var(--shadow-pop)]'
       style={{ display: "none" }}
     >
       {selected && (
         <>
-          <div className='mb-[7px] flex items-center gap-[7px]'>
-            {/* Amber is the view's word for "serving", so the name's own colour
-                says which this is — no separate tag needed. */}
+          <div className='-mx-3 mb-2 flex items-center gap-[7px] border-b border-hairline px-3 pb-[7px]'>
+            {/* The accent is the view's word for "serving", so the name's own
+                colour says which this is — no separate tag needed. */}
             <span
               className='font-mono text-[11.5px] font-semibold tracking-[0.04em] tabular-nums'
-              style={{ color: selected.isServing ? "var(--chart-warm)" : "var(--ink)" }}
+              style={{ color: selected.isServing ? "var(--accent)" : "var(--ink)" }}
             >
               {selected.sky.name.replace(/\s*\[DTC\]\s*/, "")}
             </span>

@@ -242,7 +242,9 @@ export function DashboardView({
       <section className='grid grid-cols-12 gap-4 max-[1080px]:flex max-[1080px]:flex-col'>
         {/* Left column: the live figures and the sky */}
         <div className='col-span-4 flex min-w-0 flex-col gap-4'>
-          <SectionCard title={t("metrics.live")} className='flex-1'>
+          {/* In Live mode the card holds only two tiles: it keeps to its content
+              and the sky map below takes the spare height instead. */}
+          <SectionCard title={t("metrics.live")} className={liveMode ? undefined : "flex-1"}>
             {liveMode ? (
               // The meters on the right already show download, upload, latency
               // and power (and open their panels), so only what they don't is here.
@@ -272,6 +274,7 @@ export function DashboardView({
             obstructionStats={status?.obstructionStats}
             status={status}
             onOpenSatelliteView={onOpenSatelliteView}
+            className={liveMode ? "flex-1" : undefined}
           />
         </div>
 

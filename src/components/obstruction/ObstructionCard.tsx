@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { cn } from "@/lib/utils";
 import { Callout } from "../ui/callout";
 import { Loading } from "../ui/loading";
 import type {
@@ -24,6 +25,8 @@ interface ObstructionCardProps {
   /** Live status — drives the dish model and its real orientation. */
   status: DishStatusJson | null;
   onOpenSatelliteView: () => void;
+  /** Lets the dashboard stretch the card past square to fill its column. */
+  className?: string;
 }
 
 export function ObstructionCard({
@@ -31,6 +34,7 @@ export function ObstructionCard({
   obstructionStats,
   status,
   onOpenSatelliteView,
+  className,
 }: ObstructionCardProps) {
   const { t } = useTranslation();
   const fractionObstructed = obstructionStats?.fractionObstructed ?? 0;
@@ -47,7 +51,10 @@ export function ObstructionCard({
   return (
     <div
       data-theme='dark'
-      className='relative aspect-square min-h-[320px] min-w-0 overflow-hidden rounded-lg border border-hairline bg-page text-foreground'
+      className={cn(
+        "relative aspect-square min-h-[320px] min-w-0 overflow-hidden rounded-lg border border-hairline bg-page text-foreground",
+        className,
+      )}
     >
       <ObstructionDome
         obstructionMap={obstructionMap}

@@ -123,8 +123,11 @@ Minimal, flat, bordered surfaces. No blur, glass or heavy shadows.
   on the throughput card (applies to all three; samples keep recording) and a per-card
   Analog / Digital meter style (`LiveMeter.tsx`, dial = `GaugeDial` + `lib/gaugeScale.ts`).
   Mode, styles and the 15M/1H/6H window persist via `useStoredState` (`lib/dashboardMeters.ts`,
-  keys `skywatch-chart-mode`, `skywatch-meter-styles`, `skywatch-chart-window`). The Live
-  card on the left is deliberately untouched. The owner wanted
+  keys `skywatch-chart-mode`, `skywatch-meter-styles`, `skywatch-chart-window`). In Live
+  mode the Live card drops Download/Upload/Latency/Power (the meters show them and open the
+  same detail modals; the latency quality line moves under the latency meter), so no
+  figure is shown twice; the card then keeps to its content and the obstruction card
+  (`className="flex-1"`) takes the spare column height. The owner wanted
   this to look clearly different from Dishylink's layout; keep it distinct.
 - Settings → App tab ends with an About row (version, GitHub, Ko-fi).
 - Sky view (`satellite/SatelliteView.tsx`, opened from the Obstructions card): HUD layout,

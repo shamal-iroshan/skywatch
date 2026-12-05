@@ -1,8 +1,11 @@
 // One current reading, drawn as an analog dial or a digital number. Used by the
 // throughput, latency and power cards when the dashboard is in Live mode. It
 // fills the height the chart had, so switching modes doesn't move the layout.
+// With `onOpen` it is a button opening the reading's detail panel, the one the
+// Live card's tile opens in Chart mode (where that tile is shown instead).
 
 import type { ReactNode } from "react";
+import { cn } from "@/lib/utils";
 import { GaugeDial } from "../../assets/icons/GaugeDial";
 import { useEasedValue } from "../../hooks/useEasedValue";
 import type { MeterStyle } from "../../lib/dashboardMeters";
@@ -17,6 +20,8 @@ export function LiveMeter({
   label,
   caption,
   height,
+  onOpen,
+  openLabel,
 }: {
   meterStyle: MeterStyle;
   /** In the scale's units (Mbps, ms, W); null when there is no reading yet. */
@@ -28,8 +33,11 @@ export function LiveMeter({
   colorVar: string;
   /** Names the reading when a card holds more than one (Download / Upload). */
   label?: ReactNode;
-  caption?: string;
+  caption?: ReactNode;
   height: number;
+  onOpen?: () => void;
+  /** Accessible name and tooltip for the button, e.g. "Latency details". */
+  openLabel?: string;
 }) {
   // The needle glides between polls like a real gauge; the number stays exact.
   const eased = useEasedValue(reading ?? 0);
@@ -38,12 +46,21 @@ export function LiveMeter({
   const pending = reading === null;
   const shown = pending ? "—" : display.value;
 
+  const Root = onOpen ? "button" : "div";
   return (
-    <div
+    <Root
       data-slot='live-meter'
       data-style={meterStyle}
-      className='flex w-full min-w-0 flex-col items-center justify-center gap-1'
+      className={cn(
+        "flex w-full min-w-0 flex-col items-center justify-center gap-1",
+        onOpen &&
+          "cursor-pointer rounded-md border-0 bg-transparent p-0 text-inherit [appearance:none] [font:inherit] [transition:background_120ms_ease] hover:bg-fill-subtle",
+      )}
       style={{ height }}
+      onClick={onOpen}
+      type={onOpen ? "button" : undefined}
+      aria-label={onOpen ? openLabel : undefined}
+      title={onOpen ? openLabel : undefined}
     >
       {label && (
         <span className='flex items-center gap-1.5 text-[12px] text-ink-secondary'>
@@ -85,6 +102,6 @@ export function LiveMeter({
         </div>
       )}
       {caption && <span className='text-[11.5px] text-ink-muted'>{caption}</span>}
-    </div>
+    </Root>
   );
 }

@@ -7,7 +7,7 @@ import type { ChartMode, MeterStyle } from "../../lib/dashboardMeters";
 import { latencySeries, throughputSeries } from "../../lib/statDetails";
 import { LatencyCard, ThroughputCard } from "./ChartCards";
 
-function Harness() {
+function Harness({ onOpenDetail = () => {} }: { onOpenDetail?: (id: string) => void }) {
   const [mode, setMode] = useState<ChartMode>("chart");
   const [throughputStyle, setThroughputStyle] = useState<MeterStyle>("analog");
   const [latencyStyle, setLatencyStyle] = useState<MeterStyle>("analog");
@@ -25,6 +25,7 @@ function Harness() {
         outageEvents={[]}
         downlinkBps={123_400_000}
         uplinkBps={18_200_000}
+        onOpenDetail={onOpenDetail}
       />
       <div data-testid='latency'>
         <LatencyCard
@@ -36,6 +37,7 @@ function Harness() {
           windowMinutes={15}
           outageEvents={[]}
           latencyMs={38}
+          onOpenDetail={onOpenDetail}
         />
       </div>
     </>
@@ -66,5 +68,14 @@ describe("chart cards", () => {
     await page.getByTestId("latency").getByRole("radio", { name: "Digital" }).click();
     const styles = [...meters()].map((meter) => meter.getAttribute("data-style"));
     expect(styles).toEqual(["analog", "analog", "digital"]);
+  });
+
+  test("a live meter opens the same detail panel as the Live card's tile", async () => {
+    const opened: string[] = [];
+    await render(<Harness onOpenDetail={(id) => opened.push(id)} />);
+    await page.getByRole("radio", { name: "Live" }).click();
+    await page.getByRole("button", { name: "Upload details" }).click();
+    await page.getByRole("button", { name: "Latency details" }).click();
+    expect(opened).toEqual(["upload", "latency"]);
   });
 });

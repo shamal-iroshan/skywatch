@@ -918,6 +918,7 @@
     "meterStyle": "Meter style",
     "meterAnalog": "Analog",
     "meterDigital": "Digital",
+    "openDetails": "{{name}} details",
     "latencyMeta": "pop ping · red bands = outages",
     "powerMeta": "≈ {{value}} kWh/day at recent draw",
     "dishNotAnswering": "dish isn’t answering — no status received yet",

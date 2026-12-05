@@ -40,6 +40,9 @@ import {
 } from "../../lib/dashboardMeters";
 import { LatencyCard, PowerCard, ThroughputCard } from "./ChartCards";
 
+/** How many leading stat tiles the Live-mode meters stand in for. */
+const LIVE_METER_TILES = 4;
+
 interface DashboardViewProps {
   status: DishStatusJson | null;
   connectionState: DishConnectionState;
@@ -105,6 +108,7 @@ export function DashboardView({
   // samples behind the charts keep being recorded.
   const [chartMode, setChartMode] = useStoredState(CHART_MODE_KEY, parseChartMode);
   const [meterStyles, setMeterStyles] = useStoredState(METER_STYLES_KEY, parseMeterStyles);
+  const liveMode = chartMode === "live";
   const meterProps = (card: MeterCard) => ({
     mode: chartMode,
     meterStyle: meterStyles[card],
@@ -167,6 +171,13 @@ export function DashboardView({
   // filters for the router's own reading — the tile must reject them too.
   const liveLatencyMs = readRouterLatencyMs(status?.popPingLatencyMs);
 
+  const latencyQualityCaption =
+    !latencyQuality.unavailable && latencyQuality.data ? (
+      <LatencyQualityCaption score={latencyQuality.data.score} grade={latencyQuality.data.grade} />
+    ) : undefined;
+
+  // Download, upload, latency and power come first, in that order: in Live mode
+  // the chart cards' meters show those four, and the Live card drops them.
   const statTiles: StatTileConfig[] = [
     {
       label: t("metrics.download"),
@@ -190,15 +201,7 @@ export function DashboardView({
       label: t("metrics.latency"),
       value: (liveLatencyMs ?? 0).toFixed(0),
       unit: "ms",
-      caption:
-        !latencyQuality.unavailable && latencyQuality.data ? (
-          <LatencyQualityCaption
-            score={latencyQuality.data.score}
-            grade={latencyQuality.data.grade}
-          />
-        ) : (
-          t("metrics.popPingLive")
-        ),
+      caption: latencyQualityCaption ?? t("metrics.popPingLive"),
       sparkValues: sparklines.latency,
       onOpenDetail: () => setOpenDetailId("latency"),
     },
@@ -240,16 +243,28 @@ export function DashboardView({
         {/* Left column: the live figures and the sky */}
         <div className='col-span-4 flex min-w-0 flex-col gap-4'>
           <SectionCard title={t("metrics.live")} className='flex-1'>
-            <div className='flex flex-col divide-y divide-hairline'>
-              {statTiles.slice(0, 2).map((tile) => (
-                <StatTile key={tile.label} size='lg' {...tile} />
-              ))}
-            </div>
-            <div className='mt-3 grid grid-cols-2 gap-2'>
-              {statTiles.slice(2).map((tile) => (
-                <StatTile key={tile.label} size='sm' {...tile} />
-              ))}
-            </div>
+            {liveMode ? (
+              // The meters on the right already show download, upload, latency
+              // and power (and open their panels), so only what they don't is here.
+              <div className='flex flex-col divide-y divide-hairline'>
+                {statTiles.slice(LIVE_METER_TILES).map((tile) => (
+                  <StatTile key={tile.label} size='lg' {...tile} />
+                ))}
+              </div>
+            ) : (
+              <>
+                <div className='flex flex-col divide-y divide-hairline'>
+                  {statTiles.slice(0, 2).map((tile) => (
+                    <StatTile key={tile.label} size='lg' {...tile} />
+                  ))}
+                </div>
+                <div className='mt-3 grid grid-cols-2 gap-2'>
+                  {statTiles.slice(2).map((tile) => (
+                    <StatTile key={tile.label} size='sm' {...tile} />
+                  ))}
+                </div>
+              </>
+            )}
           </SectionCard>
 
           <ObstructionCard
@@ -272,6 +287,7 @@ export function DashboardView({
             outageEvents={outageEvents}
             downlinkBps={status ? (status.downlinkThroughputBps ?? 0) : null}
             uplinkBps={status ? (status.uplinkThroughputBps ?? 0) : null}
+            onOpenDetail={setOpenDetailId}
           />
 
           <div className='grid grid-cols-2 gap-4 max-[1080px]:grid-cols-1'>
@@ -282,6 +298,8 @@ export function DashboardView({
               windowMinutes={windowMinutes}
               outageEvents={outageEvents}
               latencyMs={liveLatencyMs}
+              quality={latencyQualityCaption}
+              onOpenDetail={setOpenDetailId}
             />
             <PowerCard
               {...meterProps("power")}
@@ -291,6 +309,7 @@ export function DashboardView({
               windowEndMs={powerWindowEndMs}
               averagePowerW={averagePowerW}
               powerW={status ? livePowerW : null}
+              onOpenDetail={setOpenDetailId}
             />
           </div>
 

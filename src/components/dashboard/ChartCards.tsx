@@ -4,6 +4,7 @@
 // sits on the throughput card and applies to all three; recording carries on
 // either way, so the charts come back whole.
 
+import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { OutageEvent, TelemetrySample } from "@core/telemetry";
 import { TelemetryChart, type ChartSeries } from "../shared/TelemetryChart";
@@ -71,6 +72,11 @@ interface MeterProps {
   onMeterStyleChange: (style: MeterStyle) => void;
 }
 
+/** Opens a reading's detail panel, keyed as the dashboard's stat details are
+ *  ("download", "latency", …). In Live mode the meters stand in for the Live
+ *  card's tiles, so they open the same panels. */
+type OpenDetail = (id: "download" | "upload" | "latency" | "power") => void;
+
 interface ChartProps {
   samples: TelemetrySample[];
   series: ChartSeries[];
@@ -97,6 +103,7 @@ export function ThroughputCard({
   outageEvents,
   downlinkBps,
   uplinkBps,
+  onOpenDetail,
 }: MeterProps &
   ChartProps & {
     onModeChange: (mode: ChartMode) => void;
@@ -105,6 +112,7 @@ export function ThroughputCard({
     /** Null until the dish has answered. */
     downlinkBps: number | null;
     uplinkBps: number | null;
+    onOpenDetail: OpenDetail;
   }) {
   const { t } = useTranslation();
   const live = mode === "live";
@@ -150,6 +158,8 @@ export function ThroughputCard({
             colorVar='--series-down'
             label={t("metrics.download")}
             height={THROUGHPUT_HEIGHT}
+            onOpen={() => onOpenDetail("download")}
+            openLabel={t("metrics.openDetails", { name: t("metrics.download") })}
           />
           <LiveMeter
             meterStyle={meterStyle}
@@ -159,6 +169,8 @@ export function ThroughputCard({
             colorVar='--series-up'
             label={t("metrics.upload")}
             height={THROUGHPUT_HEIGHT}
+            onOpen={() => onOpenDetail("upload")}
+            openLabel={t("metrics.openDetails", { name: t("metrics.upload") })}
           />
         </div>
       ) : (
@@ -185,11 +197,16 @@ export function LatencyCard({
   windowMinutes,
   outageEvents,
   latencyMs,
+  quality,
+  onOpenDetail,
 }: MeterProps &
   ChartProps & {
     outageEvents: OutageEvent[];
     /** Null when the dish has no ping reading right now. */
     latencyMs: number | null;
+    /** The latency quality line ("Quality: 92, grade A"), when known. */
+    quality?: ReactNode;
+    onOpenDetail: OpenDetail;
   }) {
   const { t } = useTranslation();
   const live = mode === "live";
@@ -208,8 +225,10 @@ export function LatencyCard({
           display={{ value: (latencyMs ?? 0).toFixed(0), unit: "ms" }}
           scale={LATENCY_SCALE}
           colorVar='--chart-ink'
-          caption={t("metrics.popPingLive")}
+          caption={quality ?? t("metrics.popPingLive")}
           height={SMALL_METER_HEIGHT}
+          onOpen={() => onOpenDetail("latency")}
+          openLabel={t("metrics.openDetails", { name: t("metrics.latency") })}
         />
       ) : (
         <TelemetryChart
@@ -235,12 +254,14 @@ export function PowerCard({
   windowEndMs,
   averagePowerW,
   powerW,
+  onOpenDetail,
 }: MeterProps &
   ChartProps & {
     windowEndMs: number;
     averagePowerW: number;
     /** Null until the dish has answered. */
     powerW: number | null;
+    onOpenDetail: OpenDetail;
   }) {
   const { t } = useTranslation();
   const live = mode === "live";
@@ -262,6 +283,8 @@ export function PowerCard({
           colorVar='--chart-ink'
           caption={dailyEnergy}
           height={SMALL_METER_HEIGHT}
+          onOpen={() => onOpenDetail("power")}
+          openLabel={t("metrics.openDetails", { name: t("metrics.powerDraw") })}
         />
       ) : (
         <TelemetryChart
